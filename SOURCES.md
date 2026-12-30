@@ -24,7 +24,3 @@
 | [4.3 GRS](https://lirias.kuleuven.be/retrieve/667e5605-b342-4221-9d5f-385c2be1f547) | |
 | [4.4 PEM–MHE](https://arxiv.org/abs/2610.16559) | [Scalable-PEM-MHE](https://github.com/YiboFrankZhou/Scalable-PEM-MHE/tree/9b5911b6f52a2391806520b1cc01ded0253609b0) |
 | [4.5 RHONN](https://doi.org/10.1109/TNNLS.2015.2508738) · [Эллипсоидный алгоритм](https://spectrum.library.concordia.ca/id/eprint/982124/1/Zheng_PhD_S2017.pdf#page=81) | |
-
-## Лицензии
-
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [BIRDy](upstream/birdy/LICENSE) · [TrajID](upstream/trajid/LICENSE) · [SIMPLER](upstream/simpler/LICENSE) · [Отжиг](upstream/sa/LICENSE) · [roblue](upstream/roblue/LICENSE) · [deepSI](upstream/deepsi/LICENSE) · [Проекция](group4/vendor/projection/LICENSE) · [PEM–MHE](group4/vendor/pem/LICENSE)

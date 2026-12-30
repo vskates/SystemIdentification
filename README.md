@@ -1,6 +1,6 @@
 # SystemIdentification
 
-[Методы](docs/main.pdf) · [Результаты](docs/results.pdf) · [Данные](datasets/) · [Все команды](docs/RUN.md) · [Структура проекта](docs/ARCHITECTURE.md) · [Источники](SOURCES.md)
+[Методы](docs/main.pdf) · [Результаты](docs/results.pdf) · [Данные](datasets/) · [Все команды](src/README.md#где-искать-реализацию) · [Структура проекта](src/) · [Источники](SOURCES.md)
 
 ## Первый запуск на Linux
 
@@ -24,7 +24,7 @@ cd SystemIdentification
 | Скачать исходные MAT с сайтов авторов и собрать BIRDy и MERIt | `./fetch-data --source authors birdy merit` |
 | Сгенерировать симуляцию TUDOR из MERIt | `./generate-data` |
 
-[Файлы, сигналы и разбиение](datasets/) · [Выбор источника](docs/DATA.md)
+[Файлы, сигналы и разбиение](datasets/) · [Выбор источника](datasets/README.md#исходные-mat)
 
 ## Запуск методов
 
@@ -40,4 +40,4 @@ cd SystemIdentification
 
 По умолчанию модели обучаются заново, а чувствительность к инициализации рассчитывается по архиву. Для повторного обучения во всех 7 800 запусках чувствительности используется `./launch all --sensitivity train`.
 
-[Команды для каждого из 12 методов](docs/RUN.md) · [Проверка результатов](tests/)
+[Команды для каждого из 12 методов](src/README.md#где-искать-реализацию) · [Проверка результатов](src/README.md#проверка-результатов)

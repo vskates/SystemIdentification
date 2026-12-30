@@ -15,7 +15,9 @@ __pycache__/
 runs/
 data/sim/
 data/generated/
-experiments/initial_sensitivity/didim_generated.c
-experiments/initial_sensitivity/simd_acc.h
+src/experiments/initial_sensitivity/didim_generated.c
+src/experiments/initial_sensitivity/simd_acc.h
 
 data/raw/
+/tests/
+/data/generated-*/

@@ -38,7 +38,8 @@ if opts.source == 'authors' and not opts.check:
     python = ROOT/'.venv/bin/python'
     if not python.is_file():
         raise SystemExit('Сначала выполните ./install.sh')
-    subprocess.run([python, '-m', 'scripts.sources', *chosen], check=True)
+    subprocess.run([python, '-m', 'scripts.sources', *chosen], check=True,
+                   env={**os.environ, 'PYTHONPATH': str(ROOT/'src')})
 elif not opts.check:
     missing = [str(f) for f in manifest if not f.exists() or f.stat().st_size < 200]
     if missing:
@@ -51,6 +52,9 @@ for path, expected in manifest.items():
 if 'tudor-sim' in chosen:
     archive=Path('datasets/tudor-sim/TUDOR-sim-data.zip')
     dest=Path('data/sim')
+    if opts.check and not dest.is_dir():
+        raise SystemExit('Запустите ./fetch-data tudor-sim для распаковки архива.')
+    dest.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive) as z, tempfile.TemporaryDirectory(dir='data') as tmp:
         names=['train.npz','validation.npz','test.npz','reference.npz','protocol.json','README.txt']
         for name in names:

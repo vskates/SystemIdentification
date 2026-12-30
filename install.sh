@@ -7,7 +7,7 @@ for opt in "$@"; do
     case "$opt" in
         --cpu|--cuda) mode=${opt#--} ;;
         --system) system=1 ;;
-        --check) exec ./doctor ;;
+        --check) source src/scripts/env.sh; cd src; exec python3 scripts/doctor.py ;;
         -h|--help) echo "./install.sh [--cpu | --cuda] [--system] [--check]"; exit 0 ;;
         *) echo "Неизвестный аргумент $opt" >&2; exit 2 ;;
     esac
@@ -55,16 +55,15 @@ if [[ -f .venv/profile ]] && [[ "$(<.venv/profile)" != "$mode" ]]; then
     echo "Для смены профиля сохраните старую .venv под другим именем и повторите установку."; exit 2
 fi
 export PIP_DISABLE_PIP_VERSION_CHECK=1
-"$py" -m pip install -q -r requirements.txt
+"$py" -m pip install -q -r src/requirements.txt
 if [[ "$mode" == cuda ]]; then
     "$py" -m pip install -q 'torch==2.7.0+cu128' --index-url https://download.pytorch.org/whl/cu128
-    "$py" -m pip install -q 'jax[cuda12]==0.6.2' 'torch==2.7.0' -c requirements.txt
+    "$py" -m pip install -q 'jax[cuda12]==0.6.2' 'torch==2.7.0' -c src/requirements.txt
 else
     "$py" -m pip install -q 'torch==2.7.0' --index-url https://download.pytorch.org/whl/cpu
 fi
 "$py" -m pip check
-source scripts/env.sh
-"$py" prepare.py
-"$py" scripts/doctor.py --require "$mode"
+source src/scripts/env.sh
+(cd src && "$py" prepare.py && "$py" scripts/doctor.py --require "$mode")
 printf '%s\n' "$mode" >.venv/profile
 echo 'Готово. ./launch --reference для таблиц. ./fetch-data all для загрузки данных.'
