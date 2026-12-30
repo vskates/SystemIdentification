@@ -134,7 +134,6 @@ class Fit:
             y,_=self.rollout(z)
             e=(y-z[:,:,1:,:12]).reshape(self.B,-1,2,6)
             a=e.square().mean((1,3)).sqrt()
-            # Evaluate the equivalent dry torque at observations, as in hybrid_runs.correction.
             p,fc=self.params()
             if self.name!='nnodes':
                 X=z[:,:,:-1,:12].reshape(self.B,-1,12)

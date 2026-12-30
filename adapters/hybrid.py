@@ -42,7 +42,6 @@ class Mechanical(nn.Module):
         self.delta=nn.Parameter(torch.zeros(len(self.ids)))
     def values(self):
         p=self.initial.clone()
-        # A local, bounded parameterization, identical for all methods.
         p[self.ids]+=self.initial[self.ids].abs().clamp_min(.0001)*.6*self.delta.tanh()
         return p
     def forward(self,x,u):

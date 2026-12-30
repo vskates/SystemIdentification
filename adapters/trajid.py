@@ -25,7 +25,6 @@ def windows(x, horizon=6):
 def fit(train,val,out,steps,seed,*,pd_only=False,horizon=6,lr=None):
     m,template,p=rv2sq.load()
     loader=TrajectoryDataLoader(windows(train,horizon),windows(val,horizon))
-    # All published repeats use the same commands and the same sampling clock.
     if isinstance(train,list):
         for rec in train[1:] + val:
             for name in ("q_ref","dq_ref","sample_idx"):

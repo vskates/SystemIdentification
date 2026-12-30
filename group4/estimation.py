@@ -55,7 +55,6 @@ def grs_window(y,u,scale,H=H,init=init):
         sol=solve_block_tridiagonal_batch(blocks,upper,lower,rhs)
         a=sol[:,:-12].reshape(nb,n,30)
         dx=torch.cat([a[:,:,:12],sol[:,None,-12:]],dim=1)
-        # Trust-region damping of each simultaneous update.
         step=torch.clamp(1.5/a[:,:,12:18].abs().amax(dim=(1,2),keepdim=True).clamp_min(1e-8),max=.8)
         x+=step*dx
         r+=step*a[:,:,12:18]
@@ -133,7 +132,6 @@ def pem_loss(net,y,u,scale,weight=1.,check=False,H=H,init=init):
         dF[:,:-1]=Q*(lam[:,1:]-mv(A[:,:-1],lam[:,:-1]))
         dR=mv(B.transpose(-1,-2),dF)
         if check:
-            # Tangent versus adjoint, independent forward solve.
             dr=torch.randn_like(dR)
             df=mv(B,dr)
             tangent_rhs=torch.zeros_like(x)
@@ -147,7 +145,6 @@ def pem_loss(net,y,u,scale,weight=1.,check=False,H=H,init=init):
     return value+(work-work.detach())
 
 def pem_fit(net,y,u,scale,checkpoint,args,H=H,init=init):
-    # Adjacent estimation windows cover the 99 transitions.
     n=args.pem_horizon
     ix=torch.arange(99//n)[:,None]*n+torch.arange(n+1)
     Y=y[:,ix].reshape(-1,n+1,y.shape[-1])

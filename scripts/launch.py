@@ -1,11 +1,12 @@
 """Run one or several estimators with the published protocol."""
 import argparse, datetime, json, os, shutil, subprocess, sys
 from pathlib import Path
-from tables import NAMES, KEY, REF, ROOT, render, read
+from methods import NAMES, KEY, show
 
 def parse():
-    p=argparse.ArgumentParser(description='Идентификация роботов. Порядок таблиц соответствует docs/results.pdf.')
+    p=argparse.ArgumentParser(prog='./launch', description='Идентификация роботов. Порядок таблиц соответствует docs/results.pdf.')
     p.add_argument('methods',nargs='*',metavar='ID',help='1.1 1.2 … 4.5, group1 … group4 или all')
+    p.add_argument('--list', action='store_true', help='Показать методы и необходимые данные')
     p.add_argument('--reference',action='store_true',help='Пересчитать таблицы из архива без обучения')
     p.add_argument('--dataset',choices=['both','merit','sim'],default='both',help='Выбор данных для методов 4.x')
     p.add_argument('--sim-data',type=Path,default=Path('data/sim'),help='Каталог симуляции вместо ZIP из LFS')
@@ -14,6 +15,9 @@ def parse():
     p.add_argument('--octave',action='store_true',help='Оригинальная процедура DIDIM в Octave')
     p.add_argument('--out',type=Path,help='Новый каталог результатов')
     a=p.parse_args()
+    if a.list:
+        show()
+        p.exit()
     if not a.methods and not a.reference:p.error('Укажите метод, all или --reference')
     if a.workers<1:p.error('workers >= 1')
     if a.reference and a.sensitivity=='train':p.error('Для обучения уберите --reference')
@@ -42,6 +46,7 @@ def execute(out,label,*args,**env):
         raise SystemExit('\n'.join(log.read_text(errors='replace').splitlines()[-15:])+f'\nОшибка в {label}, журнал {log}')
 
 def check(a):
+    from tables import ROOT, REF, read
     needed=set()
     if any(m in KEY for m in a.methods):needed.add('birdy')
     if '3.1' in a.methods:needed.add('merit')
@@ -60,6 +65,7 @@ def check(a):
     if not (ROOT/'.deps/compat/RV2SQ.m').exists():raise SystemExit('Выполните ./install.sh')
 
 def fit(a):
+    from tables import read
     out=a.out
     check(a)
     for m in a.methods:
@@ -76,7 +82,6 @@ def fit(a):
         cmd=[sys.executable,'experiments/merit_load_cli.py','--out',out/'merit']
         execute(out,'3.1',*cmd,'--workers',a.workers)
         execute(out,'3.1-test',*cmd,'--test','--external','data/TUD01')
-    # Both group 4 experiments use the same frozen calibration used to generate the dataset.
     if a.real:
         env=dict(GROUP4_OUT=str(out/'real'),GROUP4_METHODS=' '.join(a.real))
         for m in a.real:
@@ -97,6 +102,7 @@ def fit(a):
 
 def main():
     a=parse()
+    from tables import REF, render
     out=a.out
     (out/'logs').mkdir(parents=True,exist_ok=True)
     (out/'arguments.json').write_text(json.dumps(vars(a),default=str,indent=2))

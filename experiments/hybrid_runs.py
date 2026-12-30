@@ -108,8 +108,6 @@ def pick(root,prot):
 
 @torch.no_grad()
 def correction(model,z,H):
-    # Equivalent torque of the unmodelled term, on identical observed states.
-    # This is a function check, not a sensor reading of friction.
     z=windows(z,H); h=None; errors=[]
     p=model.phy.values()
     for sample in z[:,:-1].unbind(1):

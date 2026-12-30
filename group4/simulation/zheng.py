@@ -31,7 +31,6 @@ class RHONN(torch.nn.Module):
         self.register_buffer('pairs',torch.tensor(pairs[np.random.default_rng(seed).permutation(len(pairs))[:20]]))
         self.W=torch.nn.Parameter(torch.zeros(6,71),requires_grad=False)
     def basis(self,x,u):
-        # tanh(t) = 2 sigmoid(2t) - 1
         a=torch.tanh((x-self.mean)/self.std)
         b=torch.cat([torch.ones_like(a[...,:1]),a],-1)
         pair=a[...,self.pairs[:,0]]*a[...,self.pairs[:,1]]

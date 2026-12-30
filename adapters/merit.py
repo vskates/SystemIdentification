@@ -45,7 +45,6 @@ def inputs(data,split):
         return d['rep_id'][idx].tolist(),y,u,1/fs,float(d['payload_kg'])
 
 def spectrum(s):
-    # One-sided transform, magnitudes per channel and window, frequencies in ascending order.
     return np.abs(np.fft.rfft(s-s.mean(axis=1,keepdims=True),axis=1))
 
 def norm(x):

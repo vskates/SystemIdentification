@@ -2,13 +2,10 @@
 import csv, json, math
 from pathlib import Path
 import numpy as np
+from methods import NAMES, KEY
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / 'reference'
-NAMES = {'1.1':'TrajID-Param','1.3':'SIMPLER','1.2':'DIDIM','2.1':'NNODEs',
-         '2.2':'NNAP','2.3':'PHY + ANN','3.1':'Без поправок','4.1':'Ортогональная регуляризация',
-         '4.2':'WP-NODE','4.3':'GRS','4.4':'PEM–MHE','4.5':'RHONN'}
-KEY = dict(zip(list(NAMES)[:6],['trajid','simpler','didim','nnodes-sign','nnap','phyann']))
 FC=[39,46,38,36,35,37]
 FV=[48,34,50,51,47,49]
 INERTIA=[i for i in range(52) if i not in FC+FV]

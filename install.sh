@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Install in the checkout. The default does not install system packages or datasets.
 set -euo pipefail
 cd "$(dirname "$0")"
 mode=auto

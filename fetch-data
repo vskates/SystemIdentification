@@ -14,12 +14,16 @@ groups = ('birdy', 'merit', 'tudor-sim')
 p = argparse.ArgumentParser(description='Скачать выбранные данные и сверить SHA-256.')
 p.add_argument('sets', nargs='*', metavar='SET', help='birdy, merit, tudor-sim или all')
 p.add_argument('--check', action='store_true', help='Только проверка файлов без обращения к сети')
+p.add_argument('--source', choices=['github', 'authors'], default='github',
+               help='Git LFS или оригинальные MAT с Zenodo и сайта MERIt')
 opts = p.parse_args()
 chosen = opts.sets or ['all']
 if set(chosen) - set(groups) - {'all'}:
     p.error('Выберите birdy, merit, tudor-sim или all')
 if 'all' in chosen:
-    chosen = groups
+    chosen = groups[:2] if opts.source == 'authors' else groups
+if opts.source == 'authors' and 'tudor-sim' in chosen:
+    p.error('Для симуляции используйте ./fetch-data tudor-sim или ./generate-data')
 manifest = {}
 for line in Path('datasets/SHA256SUMS').read_text().splitlines():
     sha, path = line.split()
@@ -30,14 +34,19 @@ def digest(f):
     with open(f,'rb') as stream:
         return hashlib.file_digest(stream,'sha256').hexdigest() if hasattr(hashlib,'file_digest') else hashlib.sha256(stream.read()).hexdigest()
 
-if not opts.check:
+if opts.source == 'authors' and not opts.check:
+    python = ROOT/'.venv/bin/python'
+    if not python.is_file():
+        raise SystemExit('Сначала выполните ./install.sh')
+    subprocess.run([python, '-m', 'scripts.sources', *chosen], check=True)
+elif not opts.check:
     missing = [str(f) for f in manifest if not f.exists() or f.stat().st_size < 200]
     if missing:
         subprocess.run(['git','lfs','version'],check=True)
         subprocess.run(['git','lfs','pull','--include='+','.join(missing),'--exclude=','origin'],check=True)
 for path, expected in manifest.items():
     if not path.is_file() or digest(path) != expected:
-        raise SystemExit(f'Файл не загружен или повреждён: {path}. Запустите ./fetch-data {path.parts[1]}')
+        raise SystemExit(f'Файл отсутствует или повреждён: {path}. Проверьте ./fetch-data {path.parts[1]}')
     print(f'{path}  OK')
 if 'tudor-sim' in chosen:
     archive=Path('datasets/tudor-sim/TUDOR-sim-data.zip')

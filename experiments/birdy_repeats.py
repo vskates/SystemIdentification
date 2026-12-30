@@ -16,8 +16,6 @@ SEEDS=(42,43,44)
 assert len(set(TRAIN+VAL+TEST))==16
 def prepare():
     BASE.mkdir(parents=True,exist_ok=True)
-    # Digests of the authors' raw MAT arrays, before repacking. Qd/Qpd are stored
-    # once in the NPZ and restored only for checking the original arrays.
     fields=('q_ref','dq_ref','q','dq','tau','r')
     fingerprints=('c53cd8c2dcd0b8','2c3d31a9837241','7aca546b53defb',
                   'cef0261b343a96','ad7fd979440f4f','b5366cae4923d1')
@@ -42,14 +40,11 @@ def run_one(key):
     out=BASE/f'{method}-n{n}-s{seed}'
     out.mkdir(exist_ok=True)
     if (out/'fit.npz').exists():return
-    # Preserve the log of an interrupted attempt. The annealer appends to this file.
     old=out/'evaluations.csv'
     if old.exists():old.rename(out/f'incomplete-{time.time_ns()}.csv')
     start=time.monotonic()
     tr=[inputs(method,i) for i in TRAIN[:n]]
     if method=='simpler':
-        # The same control sequence and initial state produce a single deterministic replay.
-        # Compare it separately to every observed pose, then average the paper's loss.
         from adapters.rv_replay import fast
         result=simpler.fit(tr,None,out,640,seed,replay=fast)
         refs=[simpler.poses(a['r'],a['R']) for a in tr]

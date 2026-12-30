@@ -17,3 +17,5 @@ data/sim/
 data/generated/
 experiments/initial_sensitivity/didim_generated.c
 experiments/initial_sensitivity/simd_acc.h
+
+data/raw/

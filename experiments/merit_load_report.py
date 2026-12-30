@@ -46,8 +46,6 @@ def simple(P,p):
     except FloatingPointError:return None
 
 def by_load(data,new,cal,load):
-    # External check without fitting. Split labels here only select all 10
-    # movements of a different mass, no training or validation takes place.
     import tempfile
     from scipy.io import loadmat
     f=Path(data)/f'TUD01_payload_{load}.mat'
@@ -64,7 +62,6 @@ def by_load(data,new,cal,load):
             split=['train']*6+['val']*2+['test']*2,fs_Hz=100.,time_s=np.arange(8000)*.01)
         results=dict(payload_g=load,source_sha=sha(f))
         for mode,params in [('corrected',new)]:
-            # Combine squared residuals and denominators before normalization.
             parts=[]
             for sp in ['train','validation','test']:
                 P=Loaded(x,sp,cal)

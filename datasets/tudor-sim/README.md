@@ -1,5 +1,9 @@
 # TUDOR · порядок каналов в NPZ
 
+[Данные](../) · [Генератор](../../group4/simulation/generate.py) · [Методы](../../group4/simulation/)
+
+`./fetch-data tudor-sim` → `data/sim/`
+
 $w_\ell$ — прогиб, $\psi_\ell$ — поворот сечения, $q_\ell$ — угол сустава.
 
 $$
@@ -7,7 +11,7 @@ a=(w_2,\psi_2,w_3,\psi_3,q_2,q_3),\quad X=(a,\dot a),\quad
 Q=(F_2,M_2,F_3,M_3,Q_{q,2},Q_{q,3}).
 $$
 
-Коэффициенты пересчёта в СИ хранятся в protocol.json.
+В NPZ координаты сгруппированы по положению и скорости. Масштабы хранятся в `protocol.json`.
 
 ```python
 import json, numpy as np

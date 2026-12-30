@@ -45,7 +45,6 @@ def fit_modes(rows,load):
     return fit.x
 
 def moving(P,slope,j,width):
-    # Fit the current balance with the proximal strain as a proxy for the load.
     # Filtering is done within each training record. No smoothing at prediction time.
     smooth=lambda a:gaussian_filter1d(a,3.,axis=1)
     y=P.y.reshape(-1,P.n,8)
@@ -69,7 +68,6 @@ def calibrate(data,widths):
     if len(obs)<5:raise ValueError('Too few decay segments')
     e=fit_modes(obs,P.payload)
     g,s=static(P.y[:,:,:2],e,P.payload)
-    # Use one-second means to attenuate oscillations. Least squares through zero.
     x=s.mean(1);y=P.y[:,:,4:].mean(1);l=y[:,::2]
     gain=(x*y).sum(0)/(x*x).sum(0)
     slope=(g.mean(1)*l).sum(0)/(l*l).sum(0)

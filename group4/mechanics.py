@@ -82,7 +82,7 @@ def init(y):
     if LIB.initialize(x.size//12,PS,.2,SX,a,x):raise ValueError('initialization')
     return torch.tensor(x)
 def split(s):
-    if hashlib.sha256(DEFAULT.read_bytes()).hexdigest()!=DATA_HASH: raise ValueError('Run ./datasets merit')
+    if hashlib.sha256(DEFAULT.read_bytes()).hexdigest()!=DATA_HASH: raise ValueError('Run ./fetch-data merit')
     ids,y,u,dt,load=inputs(DEFAULT,s)
     assert dt==.01 and load==.2
     y=torch.tensor(y.reshape(-1,100,8))

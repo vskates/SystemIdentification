@@ -11,7 +11,6 @@ repos = {
     "sa": ("https://github.com/nathanrooy/simulated-annealing.git","293e2b0ad88f81668e98ae104ee204d41b8b34f5"),
 }
 if Path("upstream/SHA256SUMS").is_file():
-    # The source archive includes the adapted files, without their Git histories.
     sp.run(["sha256sum","--quiet","-c","upstream/SHA256SUMS"],check=True)
     repos={}
 for name,(url,rev) in repos.items():
@@ -38,7 +37,6 @@ folder.mkdir(parents=True,exist_ok=True)
 src=Path("upstream/birdy/Utils/SymbolicModelData/RobotDescriptionFiles/RV2SQ.m")
 (folder/src.name).write_text(src.read_text().replace("sym(eye(4))","eye(4)"))
 
-# The unmodified group 2 sources are included with the archive.
 if Path('upstream/roblue/roblue/roblue.py').is_file():
     import sys
     sp.run([sys.executable,'adapters/extract_roblue.py'],check=True)

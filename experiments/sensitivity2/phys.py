@@ -29,7 +29,6 @@ if __name__=='__main__':
     torch.set_default_dtype(torch.double)
     torch.manual_seed(42)
     p=torch.tensor(np.load(here/'initial.npz')['p0'])
-    # Check even the excluded dry-torque coordinates.
     x=torch.randn(25,256,12);u=torch.randn(25,256,6);b=torch.randn_like(u)
     tx,tu,tp,tb=[t.cuda() for t in (x,u,p,b)]
     for op in range(3):

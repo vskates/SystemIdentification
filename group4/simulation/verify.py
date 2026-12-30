@@ -40,7 +40,6 @@ def verify(d,only):
         x=true['x'];r=true['r']
     y=x*sx
     if have_raw:close(y[:,0,[4,5,10,11]],starts)
-    # Independent reference, dimensionless forces before the prescribed SR scales.
     expected=np.empty_like(r)
     for k in range(4):
         expected[:,:,k]=-.32*np.tanh(y[:,:99,k]/sx[k])-.12*np.tanh(y[:,:99,k+6]/(.10,.10,.20,.60)[k])

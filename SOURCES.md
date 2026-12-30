@@ -1,22 +1,30 @@
-# Реализации
+# Источники
 
-| Метод | Код и адаптация |
+## Данные
+
+- [BIRDy](https://zenodo.org/records/4728085)
+- [BIRDy · начальные оценки DIDIM](https://zenodo.org/records/4679467)
+- [MERIt](https://rst.etit.tu-dortmund.de/forschung/robotik/leichtbau/details-tudor/)
+- [TUDOR · схема](https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf#page=3)
+- [TUDOR · модель](https://eldorado.tu-dortmund.de/server/api/core/bitstreams/a3bccd85-3471-48ab-badb-21a49894e819/content#page=45)
+
+## Методы
+
+| Метод | Код |
 |---|---|
-| 1.1 | [TrajID](https://wavegit.mipt.ru/Slavoch/mjx_sysid), окна, функция потерь и Adam из sysidmjx. [Модель RV-2SQ](models/rv2sq/), 12 переходов, 100 обновлений, 64 окна, шаг 0,01. |
-| 1.2 | [BIRDy](https://github.com/TUM-ICS/BIRDy). По умолчанию используется ускоренная реализация WLS на C и SciPy. Для авторской процедуры доступна команда `./launch 1.2 --octave`, нужны GNU Octave и пакет signal. |
-| 1.3 | [SIMPLER](https://github.com/simpler-env/SimplerEnv/tree/main/tools/sysid), функция ошибки позы и [отжиг](https://github.com/nathanrooy/simulated-annealing). Команды суставов BIRDy, три раунда по 640 предложений. |
-| 2.1, 2.2 | [Адаптации по статьям](adapters/hybrid.py). NNODEs с сухим и вязким трением, NNAP с покомпонентной поправкой. |
-| 2.3 | [roblue](https://github.com/ha7ilm/roblue) и deepSI. [Извлечение и изменения кода](adapters/extract_roblue.py). |
-| 3.1 | [Реализация для гибких звеньев](experiments/merit_loaded.py), [динамика](models/tudor/). |
-| 4.1–4.4 | [Общая модель и источники](group4/README.md), [авторские фрагменты с лицензиями](group4/vendor/). |
-| 4.5 | [Адаптация Zheng et al.](group4/simulation/README.md) для TUDOR. |
+| [1.1 TrajID-Param](https://arxiv.org/pdf/2604.10351) | [mjx_sysid](https://wavegit.mipt.ru/Slavoch/mjx_sysid) |
+| [1.2 DIDIM](https://www.mdpi.com/2076-3417/11/9/4303) | [BIRDy](https://github.com/TUM-ICS/BIRDy) |
+| [1.3 SIMPLER](https://arxiv.org/pdf/2405.05941#page=5) | [SimplerEnv](https://github.com/simpler-env/SimplerEnv/tree/main/tools/sysid) · [simulated-annealing](https://github.com/nathanrooy/simulated-annealing) |
+| [2.1 NNODEs](https://doi.org/10.1016/j.neucom.2026.133755) | |
+| [2.2 NNAP](https://arxiv.org/pdf/1910.12212) | |
+| [2.3 PHY + ANN](https://doi.org/10.1017/dce.2024.8) | [roblue](https://github.com/ha7ilm/roblue/tree/9dd1dcb) |
+| [3.1 Идентификация по углам и спектрам деформаций](https://www.mdpi.com/2075-1702/12/6/409) | |
+| [4.1 Ортогональная регуляризация](https://proceedings.mlr.press/v283/gyorok25a.html) | [orthogonal-augmentation](https://github.com/AIMotionLab-SZTAKI/orthogonal-augmentation/tree/6b5f3c6188a6de35905b622451dc8f2a8c2e95e7) |
+| [4.2 WP-NODE](https://arxiv.org/abs/2511.06609) | |
+| [4.3 GRS](https://lirias.kuleuven.be/retrieve/667e5605-b342-4221-9d5f-385c2be1f547) | |
+| [4.4 PEM–MHE](https://arxiv.org/abs/2610.16559) | [Scalable-PEM-MHE](https://github.com/YiboFrankZhou/Scalable-PEM-MHE/tree/9b5911b6f52a2391806520b1cc01ded0253609b0) |
+| [4.5 RHONN](https://doi.org/10.1109/TNNLS.2015.2508738) · [Эллипсоидный алгоритм](https://spectrum.library.concordia.ca/id/eprint/982124/1/Zheng_PhD_S2017.pdf#page=81) | |
 
-Описание каждого метода и ссылки на статьи приведены в [обзоре](docs/main.pdf). Исполняемые протоколы соответствуют [экспериментам](docs/results.pdf). Для 1.1 и 1.3 оцениваются только коэффициенты ПД-регулятора. В группе 2 используются [зафиксированные настройки](experiments/group2_defaults.json).
+## Лицензии
 
-Исходные фрагменты и лицензии находятся в [upstream](upstream/) и [group4/vendor](group4/vendor/). Ревизии и проверка контрольных сумм указаны в [prepare.py](prepare.py), изменения интерфейсов — в [patches](patches/). Условия лицензий соответствующих проектов сохраняются.
-
-## Вычисления
-
-* Профиль CPU использует PyTorch на CPU и MJX с JAX. На Linux x86-64 с драйвером NVIDIA версии 570 или новее установщик по умолчанию выбирает CUDA 12.8 для PyTorch и CUDA 12 для JAX. Можно явно выбрать `--cpu` или `--cuda`. Драйвер установщик не меняет.
-* Для ускоренной чувствительности 1.1 и 2.1–2.3 предусмотрен режим `SPAN_CUDA=1 ./launch 2.1 --sensitivity train`. Нужны совместимые NVIDIA GPU, CUDA Toolkit с nvcc и профиль CUDA. Пакет для группы 2 по умолчанию равен 26, регулируется переменной `SPAN_BATCH`. Для чувствительности 1.3 нужен процессор с AVX2. Обычная идентификация и архивные таблицы обходятся без этих расширений.
-* Воспроизведение результатов по архиву доступно с Python и NumPy. В reference/birdy лежат оценки параметров и ошибки на записях, в reference/spans — оценки и ошибки отдельных запусков. В reference/merit, real и sim сохранены результаты механики и нейросетевых моделей. Размах рассчитывается заново по отдельным инициализациям и записям.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [BIRDy](upstream/birdy/LICENSE) · [TrajID](upstream/trajid/LICENSE) · [SIMPLER](upstream/simpler/LICENSE) · [Отжиг](upstream/sa/LICENSE) · [roblue](upstream/roblue/LICENSE) · [deepSI](upstream/deepsi/LICENSE) · [Проекция](group4/vendor/projection/LICENSE) · [PEM–MHE](group4/vendor/pem/LICENSE)

@@ -32,7 +32,6 @@ def evolve(fn,bounds,pop,steps,seed,workers,callback=None):
         count=pop
         if callback:callback(0,X,value,count,0)
         for k in range(1,steps+1):
-            # Diagonal is excluded, no replacement.
             keys=rng.random((pop,pop))
             keys[ids,ids]=2
             a,b,c=np.argsort(keys,axis=1)[:,:3].T
@@ -139,7 +138,6 @@ if __name__=='__main__':
     if sys.argv[1:2]==['--compare']:
         sys.argv.pop(1);compare();sys.exit()
     ap=argparse.ArgumentParser(description=__doc__)
-    # Keep accepting the former number in saved commands.
     ap.add_argument('method', type=lambda name: '3.1' if name == '3.2' else name,
                     choices=['merit','3.1'])
     ap.add_argument('--data',type=Path,default=DEFAULT)

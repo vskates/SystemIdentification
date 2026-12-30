@@ -4,7 +4,6 @@ import argparse
 from pathlib import Path
 
 def truth(x):
-    # Scaled force coordinates. Bending comes first, then joint torques.
     si=x*torch.tensor(SX)
     eta, q, deta, dq=si.split([4,2,4,2],-1)
     bend=-.32*torch.tanh(eta/torch.tensor([.01,.03,.01,.03]))-.12*torch.tanh(deta/torch.tensor([.10,.10,.20,.60]))

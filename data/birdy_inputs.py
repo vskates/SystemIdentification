@@ -1,23 +1,4 @@
-"""Данные для шести методов. Загрузка требует только NumPy.
-
-from birdy_inputs import inputs
-d = inputs("trajid", run=0)   # "didim", "simpler" или "test"
-
-Для повторной выгрузки из архива Zenodo нужен также h5py.
-python birdy_inputs.py /path/to/data_RV2SQ_sim_standardNoise.mat /path/to/trajectoryData_RV2SQ.mat
-
-Индексы в Python начинаются с нуля. Сигналы q_ref, dq_ref даны на сетке
-t_ctrl. Массив sample_idx связывает измерения с шагами управления.
-q_ref[sample_idx] и dq_ref[sample_idx] воспроизводят Qd и Qpd.
-В MATLAB для индексации нужно прибавить 1. Для DIDIM возвращается также
-заданное ускорение ddq_ref, входящее в формат [Qpp; Qp; Q] BIRDy. t обозначает метки BIRDy,
-t_ctrl[sample_idx] даёт фактические моменты отбора в цикле симуляции.
-В нулевом отсчёте Taum инициализируется нулём. В маске tau_valid это
-учтено. q в рад, dq в рад/с, tau в Н·м, r в м, t в с.
-Ориентация R относится к шестой системе координат модели RV2SQ.
-Это подготовка данных. Вызов симуляторов, подгонка параметров и перенос
-контроллера в другой симулятор в этот модуль не входят.
-"""
+"""BIRDy RV-2SQ. Поля и единицы приведены в datasets/birdy/README.md."""
 from pathlib import Path
 import numpy as np
 
@@ -73,14 +54,12 @@ def inputs(method, run=0, path=DATA):
             result["ddq_ref"] = data["ddq_ref"]
         if "tau" in result:
             result["tau_valid"] = data["tau_valid"]
-        # В исходной симуляции каждое начальное состояние совпадает с заданным.
         result["q0"] = result["q_ref"][0].copy()
         result["dq0"] = result["dq_ref"][0].copy()
         return result
 
 
 def hybrid_records(path,ids):
-    # Load the same fields and discard only Taum[0], the generator's placeholder.
     with np.load(path,allow_pickle=False) as d:
         valid=d['tau_valid']
         dt=np.diff(d['t'])
@@ -121,6 +100,6 @@ if __name__ == "__main__":
     if len(sys.argv) == 3:
         export(*sys.argv[1:])
     elif len(sys.argv) != 1:
-        raise SystemExit(__doc__)
+        raise SystemExit('python data/birdy_inputs.py [experiment.mat trajectory.mat]')
     for name in ("trajid", "didim", "simpler", "test"):
         print(name, {k: v.shape for k, v in inputs(name).items()})
