@@ -1,0 +1,402 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{cmap}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath,amssymb,booktabs,array}
+\usepackage[left=2.05cm,right=2.05cm,top=2.1cm,bottom=2.2cm,footskip=1.1cm]{geometry}
+\usepackage[unicode,hidelinks,pdftitle={Результаты идентификации на данных BIRDy и MERIt}]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\parskip}{5pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.96}
+\setlength{\aboverulesep}{1.2pt}
+\setlength{\belowrulesep}{1.2pt}
+\newcommand{\heading}[1]{\par\noindent\makebox[\linewidth][c]{\Large\bfseries #1}\par\medskip}
+\newcommand{\captionline}[1]{\par\addvspace{10pt}{\bfseries #1}\par\nobreak}
+\newcommand{\na}{\textendash}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{-15pt}{6pt}{\normalfont\large\bfseries}}
+\makeatother
+\begin{document}
+\newcommand{\simarchive}{\href{https://github.com/vskates/SystemIdentification/raw/refs/heads/main/datasets/tudor-sim/TUDOR-sim-data.zip}{датасет симуляции}}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{3pt}
+\heading{Результаты идентификации на данных \href{https://zenodo.org/records/4728085}{BIRDy}}
+\begingroup\small
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\setlength{\parskip}{4pt}
+\newcommand{\izm}{^{\text{изм}}}
+\textbf{Синтетический датасет} $\mathcal D=\{\mathcal D_j\}_{j=1}^{52}$ содержит 52 записи движения Mitsubishi~\mbox{RV-2SQ}
+по одной заданной траектории с разными реализациями шума. В каждой записи \mbox{1401 отсчёт за 10~с.}\vphantom{(}
+\[
+\mathcal D_j=\Big\{
+  \underbrace{q_i^*,\dot q_i^*,\ddot q_i^*,r_i^*,\dot r_i^*}_{\text{задание}},
+  \underbrace{q_{i,j},\dot q_{i,j},\ddot q_{i,j},\tau_{i,j},\tau_{\text{тр},i,j},r_{i,j},\dot r_{i,j}}_{\text{модель}},
+  \underbrace{q\izm_{i,j},\dot q\izm_{i,j},\ddot q\izm_{i,j},\tau\izm_{i,j},r\izm_{i,j},\dot r\izm_{i,j}}_{\text{измерения}}
+\Big\}_{i=0}^{1400}.
+\]
+Здесь $q$~-- углы суставов, $r$~-- положение захвата, $\tau_{\text{тр}}$~-- моменты трения.
+\[
+\begin{cases}
+\tau_k=\operatorname{sat}\!\left(K_\tau\!\left[K_p(q^*_k-q\izm_{k-1})+
+K_d(\dot q^*_k-\dot q\izm_{k-1})\right]\right),\\[3pt]
+q\izm_k=q_k+\xi^q_k,\qquad
+\dot q\izm_k=(q\izm_k-q\izm_{k-1})/\Delta t,\qquad
+\tau\izm_i=\tau_i+\xi^\tau_i.
+\end{cases}
+\]
+
+\textbf{Основные метрики.} По MdAPE оценивается точность идентификации параметров, по RMSE~-- точность воспроизведения траектории. Здесь $S$~-- число запусков обучения при различных начальных состояниях генератора псевдослучайных чисел.
+\[
+\left\{
+\begin{alignedat}{2}
+&E(\hat p)=100\,\%\,
+\underset{\ell\,:\,p_\ell^{\text{ист}}\ne 0}{\operatorname{med}}
+\left(\frac{1}{S}\sum_{s=1}^{S}
+\frac{|\hat p_\ell^{(s)}-p_\ell^{\text{ист}}|}{|p_\ell^{\text{ист}}|}\right),
+&\quad& \underbrace{p_0=0{,}8\,p_{\text{ист}}}_{\text{инициализация}},\quad E(p_0)=20\,\%.
+\\[4pt]
+&\operatorname{RMSE}(q)=
+\sqrt{\frac{1}{Nn}\sum\nolimits_{i=1}^{N}\sum\nolimits_{\ell=1}^{n}
+\left(q_{i,\ell}^{\mathrm{mod}}-q_{i,\ell}^{\text{изм}}\right)^2},
+&\quad& N\text{~-- число отсчётов},\quad n\text{~-- число суставов}.
+\end{alignedat}
+\right.
+\]
+RMSE углов и угловых скоростей суставов вычисляется на тестовых траекториях, а MdAPE параметров~-- сразу после обучения.
+
+В таблицах 1 и 2 полужирным выделены MdAPE ниже $20\,\%$ и минимальные RMSE по методам.
+
+\par\endgroup
+\section{Обычная динамика без нейросетевой поправки}
+В методах 1.1 и 1.3 по заданным $q^*$ и $\dot q^*$ оцениваются коэффициенты
+ПД-регулятора $K_p$ и $K_d$. В методе 1.2 оценивается
+\mbox{$p=(p_{\mathrm{in}}^\top,\tau_c^\top,b^\top)^\top\in\mathbb{R}^{52}$} при фиксированных $K_p$ и $K_d$.
+
+\captionline{Таблица 1. Результаты идентификации методами 1.1--1.3}
+{\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Число записей} & \multicolumn{1}{c}{RMSE углов} & \multicolumn{5}{c@{}}{MdAPE, \%} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-4}\cmidrule(l){5-9}
+Метод & train & test & на тесте, мкрад & $K_p$ & $K_d$ & $p_{\mathrm{in}}$ & $b$ & $\tau_c$\\
+\midrule
+1.1\enspace TrajID-Param & 4 & 8 & 60,28 & \textbf{8,15} & 20,74 & \na & \na & \na \\
+1.3\enspace SIMPLER & 4 & 8 & \textbf{26,60} & \textbf{2,49} & 26,33 & \na & \na & \na \\
+\midrule
+1.2\enspace DIDIM & 1 & 50 & 50,39 & \na & \na & 68,27 & \textbf{1,31} & \textbf{1,58} \\
+\bottomrule
+\end{tabular*}\par}
+
+\captionline{Чувствительность к инициализации \textnormal{($52\times25=1300$ запусков на метод)}}
+{\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& \multicolumn{5}{c}{Медианный размах MdAPE $R$, п.\,п.} & \multicolumn{1}{c@{}}{$R$ для RMSE углов}\\
+\cmidrule(lr){2-6}\cmidrule(l){7-7}
+Метод & $K_p$ & $K_d$ & $p_{\mathrm{in}}$ & $b$ & $\tau_c$ & на тесте, мкрад\\
+\midrule
+1.1\enspace TrajID-Param & 5,67 & 35,41 & \na & \na & \na & 14,16\\
+1.3\enspace SIMPLER & 6,52 & 41,11 & \na & \na & \na & 35,31\\
+1.2\enspace DIDIM & \na & \na & 7,72 & 0,06 & 0,03 & 0,65\\
+\bottomrule
+\end{tabular*}\par}
+
+\[
+R_j(E)=\max_{1\le s\le 25}E_{j,s}-\min_{1\le s\le 25}E_{j,s},
+\qquad R(E)=\underset{1\le j\le 52}{\operatorname{med}}\,R_j(E),
+\qquad E\in\{\mathrm{MdAPE},\,\mathrm{RMSE}_{\mathrm{test}}\}.
+\]
+
+\newpage
+\setlength{\parskip}{8pt}
+\section{Обычная динамика с нейросетевой поправкой}
+На обучение выделены 4 записи, на валидацию 4 и на тест 8. По начальным углам
+и скоростям суставов и записи моментов прогнозируется движение на 12 шагов вперёд.
+
+\captionline{Таблица 2. Ошибки идентификации и прогноза для методов 2.1--2.3}
+{\normalsize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{MdAPE, \%} & \multicolumn{3}{c@{}}{RMSE на тесте}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Метод & $p_{\mathrm{in}}$ & $b$ & $\tau_c$ & $\tau_{\text{сух}}$, Н$\cdot$м & $q$, рад & $\dot q$, рад/с\\
+\midrule
+2.1\enspace NNODEs & 25,22 & \textbf{4,54} & \textbf{15,25} & 2,007 & 0,00671 & 0,2002\\
+2.2\enspace NNAP & 25,39 & \textbf{15,86} & \na & \textbf{1,996} & 0,00785 & 0,2221\\
+2.3\enspace PHY + ANN & 66,99 & 27,88 & \na & 5,452 & \textbf{0,00656} & \textbf{0,1746}\\
+\bottomrule
+\end{tabular*}\par}
+{\normalsize
+Для каждого метода $S=3$. RMSE усреднена по запускам и восьми тестовым записям.
+В 2.2 и 2.3 $\tau_c$ отдельно не оценивается. С эталоном $\tau_{\text{сух}}=\tau_c\odot\tanh(100\dot q)$ сравниваются
+$\hat\tau_c\odot\operatorname{sign}(\dot q)+d_\theta$ в 2.1, $d_\omega$ в 2.2 и $-M(q,\hat p_{\mathrm{in}})\,d_\omega$ в~2.3.\par}
+
+\captionline{Чувствительность к инициализации \textnormal{($52\times25=1300$ запусков на метод)}}
+{\normalsize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& \multicolumn{3}{c}{$R$ для MdAPE, п.\,п.} & \multicolumn{3}{c@{}}{$R$ для RMSE на тесте}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Метод & $p_{\mathrm{in}}$ & $b$ & $\tau_c$ & $\tau_{\text{сух}}$, Н$\cdot$м & $q$, мрад & $\dot q$, рад/с\\
+\midrule
+2.1\enspace NNODEs & 20,98 & 4,78 & 6,19 & 0,290 & 0,255 & 0,0164\\
+2.2\enspace NNAP & 18,87 & 24,60 & \na & 1,087 & 0,306 & 0,0152\\
+2.3\enspace PHY + ANN & 10,68 & 22,70 & \na & 0,435 & 0,060 & 0,0012\\
+\bottomrule
+\end{tabular*}\par
+На обучение и валидацию выделяется по одной записи, на тест -- остальные 50.\par}
+
+\newpage
+\begingroup
+\setlength{\parskip}{4pt}
+\heading{Результаты идентификации на данных \href{https://rst.etit.tu-dortmund.de/forschung/robotik/leichtbau/details-tudor/}{MERIt}}
+\section{Быстрая и медленная динамика без нейросетевой поправки}
+\small
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{3pt}
+\renewcommand{\captionline}[1]{\par\addvspace{7pt}{\normalsize\bfseries #1}\par\nobreak}
+\textbf{Цель.} Методом~3.1 оцениваются жёсткость $EI$, демпфирование $k_d$ и трение приводов. На новых движениях проверяется прогноз углов, скоростей и деформаций по токам двигателей.
+
+\textbf{1. Данные и разбиение.}
+В \href{https://intern.rst.etit.tu-dortmund.de/Typo3/MERIt.zip}{MERIt} выбраны 10 записей \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=5}{серии TUD01} с грузом 200~г (\href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{схема манипулятора TUDOR}). Для первого сустава задано $q_1^*=0$. Для суставов 2 и 3 независимо задавались псевдослучайные последовательности целевых углов. Между переходами цель удерживалась постоянной, при смене угла использовался профиль ускорения $\sin^2$.
+
+В каждом опыте за 80~с получено 8\,000 синхронных отсчётов следующих величин
+\[
+\mathcal D=\{\mathcal D_j\}_{j=1}^{10},\qquad
+\mathcal D_j=\Big\{\underbrace{q^*_{i,j}}_{\text{задание}},\quad
+\underbrace{q_{i,j},\,\dot q_{i,j},\,I_{\text{дв},i,j},\,s_{i,j}}_{\text{измерения}}\Big\}_{i=0}^{7999},\qquad
+u_\ell=n_\ell k_{\tau,\ell}I_{\text{дв},\ell}.
+\]
+Здесь $q,\dot q$~--- углы и скорости суставов 2 и 3, $s=(s_{21},s_{22},s_{31},s_{32})^\top$~--- деформации в двух сечениях каждого гибкого звена. Моменты $u_\ell$ вычислены по токам $I_{\text{дв},\ell}$, \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=4}{передаточным числам $n_\ell$ и постоянным момента $k_{\tau,\ell}$}.
+
+Записи разделены по выборкам целиком. Каждая разбита на 80 участков по 100 отсчётов.
+
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrl@{}}
+\toprule
+Выборка & Записи & Участков & Назначение\\
+\midrule
+Обучение & 001--006 & 480 & Оценка параметров модели\\
+Валидация & 007--008 & 160 & Выбор модели среди обученных\\
+Тест & 009--010 & 160 & Проверка прогноза при фиксированных параметрах\\
+\bottomrule
+\end{tabular*}\par
+
+\textbf{Прогноз.} В начале участка заданы измеренные $q,\dot q$, статический прогиб и $\dot\eta=0$. По моментам $u$ прогнозируются $q,\dot q,s$ на 99 шагов по 0,01~с (два подшага по 0,005~с).
+
+\textbf{2. Обучение.} Изгиб и трение сначала оцениваются раздельно в двух режимах.
+
+\textit{Изгиб.} При постоянном задании и почти неподвижных суставах выделены 24 интервала по \mbox{1--2,5~с}. По сигналу первого датчика звена~2 определены частоты и скорости затухания колебаний. Начальные оценки составили $EI=13{,}805$~Н$\cdot$м$^2$ и $k_d=11{,}972$~Н$\cdot$с/м$^2$.
+
+\textit{Приводы.} По средним за секунду деформациям и статическому расчёту откалиброваны четыре тензодатчика. По показаниям датчиков у оснований звеньев оценены моменты нагрузки. При скольжении из баланса моментов определены параметры приводов. При прогнозе нагрузка рассчитывается по модели звеньев.
+
+\textit{Совместное уточнение.} Дифференциальной эволюцией (64 кандидата, 80 поколений) уточнены шесть параметров из таблицы~3 и три коэффициента привода сустава~3 ($b_3,\Delta_3,v_{0,3}$). Критерий обучения $\mathcal L$ учитывает ошибки углов, скоростей, деформаций и их спектров, а также отклонение от предварительных оценок.
+
+\textbf{3. Выбор модели.} Для привода сустава~2 проверены четыре значения масштаба скорости $v_{0,2}$ в модели трения. При $0{,}6$~рад/с поочерёдное исключение одной обучающей записи дало $\tau_{c,2}^-=0$ в трёх случаях из шести. Этот вариант исключён.
+
+На валидации (007--008) модели сравнивались по сумме $J=e_q+e_S$ относительных ошибок углов и амплитудных спектров деформаций. Для $v_{0,2}=0{,}3$, $0{,}4$ и $0{,}5$~рад/с получены $J=0{,}54366$, $0{,}53400$ и $0{,}53079$ соответственно. При $0{,}5$~рад/с обучение повторено ещё дважды. Для теста выбрана модель с минимальным $J_{\mathrm{val}}=0{,}53079$ при $v_{0,2}=0{,}5$~рад/с.
+
+\textbf{Масштабы времени.} По шести записям обучения найдена частота движения суставов $\omega_s$, по $EI$~--- минимальная частота изгиба $\omega_f$ для 48\,000 конфигураций с закреплёнными суставами.
+\[
+\omega_s=0{,}67904~\text{рад/с},\qquad \omega_f=13{,}90241~\text{рад/с},\qquad
+\hat\varepsilon=\omega_s/\omega_f=0{,}04884.
+\]
+
+\newpage
+\heading{Метод 3.1. Оценки параметров и точность прогноза}
+
+\textbf{4. Оценки параметров.} Для пяти параметров с \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=4}{известным номиналом} вычислено отклонение $100\,\%\,|\hat p_\ell-p_\ell^{\text{ном}}|/|p_\ell^{\text{ном}}|$. Номинал $k_d$ неизвестен. Индексы $+$ и $-$ указывают направление движения.
+
+\captionline{Таблица 3. Параметры звеньев и трения для выбранной модели}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& & & \multicolumn{4}{c@{}}{Моменты сухого трения, Н$\cdot$м}\\
+\cmidrule(l){4-7}
+Показатель & $EI$, Н$\cdot$м$^2$ & $k_d$, Н$\cdot$с/м$^2$ & $\tau_{c,2}^{+}$ & $\tau_{c,2}^{-}$ & $\tau_{c,3}^{+}$ & $\tau_{c,3}^{-}$\\
+\midrule
+Номинал & 16 & \na & 0,7682 & 0,2645 & 0,36654 & 0,5904\\
+Оценка & 13,8123 & 16,0040 & 0,5643 & 0,3098 & 0,0444 & 0,5267\\
+Отклонение, \% & 13,67 & \na & 26,54 & 17,14 & 87,89 & 10,80\\
+\bottomrule
+\end{tabular*}\par
+Медиана отклонений (MdAPE) равна \textbf{17,14\,\%}. Больше всего от номинала отличается $\tau_{c,3}^{+}$ ($87{,}89\,\%$). Трение под нагрузкой отдельно не измерялось.
+
+\captionline{Коэффициенты приводов с учётом нагрузки}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Сустав & $J_\ell$, кг$\cdot$м$^2$ & $b_\ell$, Н$\cdot$м$\cdot$с/рад & $c_\ell$ & $\alpha_\ell$ & $\Delta_\ell$, Н$\cdot$м & $v_{0,\ell}$, рад/с\\
+\midrule
+2 & 0,5281 & 0,7753 & 1,0863 & 0,3173 & 0,5091 & 0,5000\\
+3 & 0,0608 & 0,0539 & 0,7834 & 0,3319 & 1,1207 & 0,1347\\
+\bottomrule
+\end{tabular*}\par
+Здесь $J_\ell$~--- приведённая инерция, $b_\ell$~--- коэффициент вязкого трения, $c_\ell,\alpha_\ell$ характеризуют передачу момента и потери под нагрузкой, $\Delta_\ell,v_{0,\ell}$~--- добавку к трению при малых скоростях.
+
+\textbf{5. Проверка прогноза.} RMSE углов и скоростей рассчитана по 99 шагам после инициализации, RMSE деформаций~--- по всем 100 отсчётам четырёх датчиков.
+
+\captionline{Таблица 4. Точность прогноза на горизонте \textnormal{0,99~с}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+& & \multicolumn{3}{c@{}}{RMSE}\\
+\cmidrule(l){3-5}
+Записи & $J$ & $q$, рад & $\dot q$, рад/с & $s$, мкм/м\\
+\midrule
+Обучение, 001--006 & 0,54962 & 0,11793 & 0,30699 & 69,66\\
+Валидация, 007--008 & 0,53079 & 0,09066 & 0,27638 & 47,80\\
+\midrule
+Тест, 009 & 0,57683 & 0,10335 & 0,29580 & 51,73\\
+Тест, 010 & 0,66097 & 0,16652 & 0,38758 & 67,76\\
+\textbf{Тест, 009--010} & \textbf{0,62541} & \textbf{0,13858} & \textbf{0,34476} & \textbf{60,28}\\
+\bottomrule
+\end{tabular*}\par
+В итоговой строке объединены данные обеих тестовых записей. На 10 тестовых участках затухания медианная абсолютная ошибка частоты равна $0{,}067$~Гц, скорости затухания~--- $0{,}136$~с$^{-1}$.
+
+\textbf{Повторяемость.} В трёх запусках с разными начальными популяциями при $v_{0,2}=0{,}5$~рад/с RMSE углов на тесте составила $0{,}13827$--$0{,}13881$~рад. После усреднения отклонений каждого параметра по запускам MdAPE равна $16{,}50\,\%$.
+
+\textbf{Горизонт прогноза.} При $1{,}99$ и $4{,}99$~с RMSE углов на тесте возрастает до $0{,}460$ и $2{,}246$~рад. На полной записи ($79{,}99$~с) расчёт вышел за допустимые пределы.
+
+\textbf{6. Перенос на другие нагрузки.} Для каждой массы использовано 10 записей серии TUD01. В модели изменялась только масса груза. Параметры, оценённые при 200~г, зафиксированы.
+
+\captionline{Таблица 5. Прогноз при изменении массы груза на горизонте \textnormal{0,99~с}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Нагрузка, г & $J$ & RMSE $q$, рад & RMSE $\dot q$, рад/с & RMSE $s$, мкм/м\\
+\midrule
+0   & 0,48237 & 0,09115 & 0,25502 & 24,69\\
+100 & 0,56504 & 0,12596 & 0,31784 & 51,85\\
+300 & 0,63949 & 0,15890 & 0,42666 & 73,03\\
+400 & 0,63434 & 0,17919 & 0,49674 & 93,20\\
+\bottomrule
+\end{tabular*}\par
+\endgroup
+\newpage
+\section{Быстрая и медленная динамика с нейросетевой поправкой}
+\begingroup\small
+\setlength{\parskip}{5pt}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\textbf{1. Цель эксперимента.}
+Проверяется, насколько точно методы 4.1--4.4 прогнозируют движение суставов и изгиб звеньев при тех же параметрах механической модели, что и в п.~3.1. Обучаются только нейросетевые поправки к суставным моментам и обобщённым силам изгиба.
+
+\textbf{2. Данные.}
+Используются те же 10 записей \href{https://intern.rst.etit.tu-dortmund.de/Typo3/MERIt.zip}{MERIt} с грузом 200~г, что и в п.~3.1 (\href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{схема манипулятора TUDOR}). Для каждого участка из 100 отсчётов входом служат моменты $u_i$, вычисленные по токам. Прогноз сравнивается с измеренными углами, скоростями и деформациями.
+\[
+\mathcal W_j=\{u_{i,j},q_{i,j},\dot q_{i,j},s_{i,j}\}_{i=0}^{99},\qquad j=1,\ldots,800.
+\]
+\[
+\underbrace{001\text{--}006}_{\text{обучение, 480 участков}}\qquad
+\underbrace{007\text{--}008}_{\text{валидация, 160 участков}}\qquad
+\underbrace{009\text{--}010}_{\text{тест, 160 участков}}
+\]
+В начале участка задаются измеренные углы $q$ и скорости $\dot q$, статический прогиб и нулевые скорости изгиба. Далее на 99 шагов (0,99~с) подаются только моменты по токам двигателей. Деформации $s$ рассчитываются по модели.
+
+\textbf{3. Обучение и выбор модели.}
+Во всех методах используется сеть с 10 входами, 24 нейронами в скрытом слое и 6 выходами (414 параметров). Физические параметры, калибровка тензодатчиков и $\hat\varepsilon=0{,}04884$ зафиксированы по п.~3.1.
+
+Для каждого метода проверены две настройки. В 4.1 и 4.2 варьировался вес дополнительного штрафа, в 4.3~--- вес штрафа за изменение начального состояния, в 4.4~--- длина окна и шаг обучения. Настройка и эпоха выбирались по минимуму ошибки свободного прогноза на валидации
+\[
+V=\frac{1}{3}\sum_{a\in\{q,\dot q,s\}}
+\left(\frac{\mathrm{RMSE}_{\mathrm{val}}(a)}
+{\mathrm{RMSE}_{\mathrm{train}}^{\,3.1}(a)}\right)^2.
+\]
+Для выбранной настройки обучение повторено с двумя другими инициализациями сети. В каждом запуске эпоха выбрана до расчёта тестовых ошибок.
+
+\textbf{4. Точность прогноза.}
+Как в п.~3.1, ошибки $q,\dot q$ вычислены по 99 отсчётам после инициализации, ошибка $s$~--- по всем 100 отсчётам. Для оценки переменной части деформаций из сигнала каждого датчика на каждом участке вычитается его среднее. Эту операцию обозначает $C$.
+\[
+E_{\text{кол}}=100\,\%\,
+\frac{\|C(s^{\rm mod}-s)\|_F}{\|Cs\|_F}.
+\]
+\captionline{Таблица 6. Свободный прогноз на тестовых записях 009--010}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+&\multicolumn{3}{c}{RMSE}&\\
+\cmidrule(lr){2-4}
+Метод & $q$, рад & $\dot q$, рад/с & $s$, мкм/м & $E_{\text{кол}}$, \%\\
+\midrule
+3.1 Без поправок & 0,13858 & 0,34476 & 60,28 & 73,31\\
+\midrule
+4.1 Ортогональная регуляризация & \textbf{0,12739} & 0,33123 & \textbf{57,06} & \textbf{70,16}\\
+4.2 WP-NODE & 0,12819 & \textbf{0,32838} & 57,65 & 70,67\\
+4.3 GRS & 0,13210 & 0,33753 & 58,46 & 71,54\\
+4.4 PEM--MHE & 0,13896 & 0,34694 & 59,94 & 73,03\\
+\bottomrule
+\end{tabular*}\par
+Для каждого запуска объединены обе тестовые записи, затем метрики усреднены по трём запускам. Полужирным выделены минимальные ошибки.
+
+Относительно п.~3.1 метод 4.1 снизил RMSE углов на 8,08\,\% и деформаций на 5,34\,\%, метод 4.2 снизил RMSE скоростей на 4,75\,\%. У метода 4.4 ошибки углов и скоростей выросли на 0,27\,\% и 0,63\,\% соответственно. Истинные значения поправок в записях отсутствуют.
+\endgroup
+\newpage
+\section*{Проверка методов 4.1--4.5 на симуляции манипулятора TUDOR}
+\begingroup\small
+\setlength{\parskip}{5pt}
+\setlength{\abovedisplayskip}{5pt}\setlength{\belowdisplayskip}{5pt}
+\textbf{1. Исходные данные.}
+В MERIt истинные поправки неизвестны. Для их проверки по отдельности подготовлен \simarchive{} (ZIP на GitHub). Для каждого из 800 участков \href{https://intern.rst.etit.tu-dortmund.de/Typo3/MERIt.zip}{MERIt} серии TUD01 взяты начальные углы и скорости, а также вся последовательность токов (\href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{схема манипулятора TUDOR}, груз 200~г).
+
+\textbf{2. Генерация траекторий.}
+По токам вычислены моменты $u_i$. При $\hat p$ и $\hat\varepsilon=0{,}04884$ из п.~3.1 задан статический прогиб в начале участка. За каждый шаг 0,01~с выполнены два подшага интегрирования.
+\[
+X_0=\bigl(q_0,\dot q_0,\eta_{\text{ст}}(q_0),0\bigr),\quad
+X_{i+1}=\mathcal F_{\hat p}\bigl(X_i,u_i,Q_\eta^*(X_i),Q_q^*(X_i)\bigr),\quad 0\le i<99.
+\]
+$Q_q^*$ задаёт добавочные моменты в суставах, $Q_\eta^*$~--- поперечные силы и изгибающие моменты. Все операции покомпонентные, величины выражены в СИ.
+\[
+\begin{aligned}
+Q_q^*&=D_q\bigl[-0{,}32\tanh(\dot q/0{,}18)+0{,}12\sin(2q)\bigr],\\
+Q_\eta^*&=-D_\eta\bigl[0{,}32\tanh(\eta/\eta_0)+0{,}12\tanh(\dot\eta/v_0)\bigr],\\
+D_q&=\operatorname{diag}(0{,}40,\,0{,}16),\quad
+D_\eta=\operatorname{diag}(0{,}55,\,0{,}085,\,0{,}35,\,0{,}055),\\
+\eta_0&=(0{,}01,\,0{,}03,\,0{,}01,\,0{,}03)^\top,\quad
+v_0=(0{,}10,\,0{,}10,\,0{,}20,\,0{,}60)^\top.
+\end{aligned}
+\]
+\textbf{3. Обучение.}
+К 12 компонентам $X=(q,\dot q,\eta,\dot\eta)$ добавлен независимый гауссов шум.
+\[
+\widetilde X_{i,k}=X_{i,k}+\xi_{i,k},\qquad
+\xi_{i,k}\sim\mathcal N(0,\sigma_k^2),\qquad
+\sigma_k=0{,}005\,\operatorname{std}_{\rm train}(X_k).
+\]
+Всем методам передаются одинаковые участки $\mathcal D_j^{\text{сим}}=(\{\widetilde X_{i,j}\}_{i=0}^{99},\{u_{i,j}\}_{i=0}^{98})$. Точные состояния и поправки отложены для теста.
+\[
+\underbrace{001\text{--}006}_{\text{обучение, 480 участков}}\qquad
+\underbrace{007\text{--}008}_{\text{валидация, 160 участков}}\qquad
+\underbrace{009\text{--}010}_{\text{тест, 160 участков}}
+\]
+В каждой сети 426 обучаемых параметров. Для 4.1--4.4 используются сети с 14 входами, 20 скрытыми нейронами и 6 выходами. В~4.5 за один проход по данным обновляются шесть строк по 71 весу. Из двух настроек каждого метода выбирается лучшая по критерию $V$ на зашумлённых данных. Для~4.5 выбрано $\lambda=12$ из $\{4,12\}$ при $\delta=0{,}02$ и $P_0=4I$.
+
+\textbf{4. Проверка.}
+Поправки сравниваются на одних и тех же точных тестовых состояниях. Ошибка нормируется по каждой компоненте блока $B\in\{q,\eta\}$.
+\[
+E_B=100\,\%\sqrt{\frac{1}{n_B}\sum_{k=1}^{n_B}
+ \frac{\sum_{j,i}(\widehat Q_{B,k,i,j}-Q^*_{B,k,i,j})^2}
+      {\sum_{j,i}(Q^*_{B,k,i,j})^2}},\qquad n_q=2,\quad n_\eta=4.
+\]
+Свободный прогноз начинается с зашумлённого состояния. Далее подаются только $u_i$. RMSE рассчитывается относительно точной траектории за 99 последующих шагов (0,99~с).
+
+\captionline{Таблица 7. Ошибки восстановления поправок и прогноза на симуляции}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Поправки}&\multicolumn{3}{c}{RMSE}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}
+Метод & $E_q$, \% & $E_\eta$, \% & $q$, рад & $\dot q$, рад/с & $s$, мкм/м\\
+\midrule
+3.1 Без поправок & 100,00 & 100,00 & 0,03029 & 0,08441 & 10,564\\
+\midrule
+4.1 Ортогональная регуляризация & 58,18 & 41,37 & 0,01110 & 0,03284 & 3,558\\
+4.2 WP-NODE & 52,20 & 31,80 & 0,01059 & 0,03136 & 3,235\\
+4.3 GRS & 50,56 & 25,88 & \textbf{0,00728} & \textbf{0,01655} & \textbf{2,214}\\
+4.4 PEM--MHE & 46,24 & \textbf{13,16} & 0,01033 & 0,03045 & 2,562\\
+4.5 RHONN & \textbf{38,09} & 30,33 & 0,01014 & 0,02956 & 2,961\\
+\bottomrule
+\end{tabular*}\par
+Приведены средние по трём запускам на двух тестовых записях. На обеих записях наименьшая ошибка $Q_q$ получена у~4.5, $Q_\eta$~--- у~4.4. Метод~4.3 точнее всего воспроизводит движение и деформации звеньев.
+\endgroup
+\end{document}
