@@ -23,6 +23,8 @@ def check():
         for key,want in zip(names,expected,strict=True):
             actual=data[key][1:]
             assert actual==want,(key,actual,want)
+        group=run('1.2','1.3','1.1')
+        assert group=={k:data[k] for k in ('1','1-R')}
         pair=run('2.3','1.2')
         assert list(pair)==names[:4]
         for k in pair:assert pair[k][1:]==data[k][-1:]

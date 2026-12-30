@@ -87,7 +87,7 @@ def render(src,out,methods,real,sim,span='saved'):
         with (out/(key+'.csv')).open('w',newline='') as stream:
             csv.writer(stream,delimiter=';').writerows(tables[key])
     for g in (1,2):
-        ms=[m for m in KEY if m in methods and m[0]==str(g)]
+        ms=[m for m in NAMES if m in methods and m[0]==str(g)]
         if not ms:continue
         one=g==1
         col='Метод|train|test|q, мкрад|Kp|Kd|p_in|b|τc' if one else 'Метод|p_in|b|τc|τсух, Н·м|q, рад|dq, рад/с'
