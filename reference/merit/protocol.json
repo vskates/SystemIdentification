@@ -1,0 +1,73 @@
+{
+  "data_sha": "8be48e7ecbca47f49598569495a2c6abf931512841a2ee4ecabdc33746004b58",
+  "sources": {
+    "models/tudor/beam.cpp": "c725e4364fae59be56878200d8a8ff2964772c6744b3004e60e31e57bfd4603b",
+    "models/tudor/loaded.cpp": "f563be679cf9c0df6bd4b3e212cbac796e8937d70068c6e845b37f6db452ab17",
+    "adapters/merit.py": "194117d321b31e82b0c703d78f7e7b81f2271aa06cce11afdddfa9158b7e3757",
+    "adapters/merit_load.py": "52a0e1dbe34f7565ed5bbb76e2972c75d886590ae246f9b3bbfedab68d057f11",
+    "experiments/merit_calibrate.py": "0d5372e70728e90506b314674e8273ef84c48df342b52a222fc021dd539dcb06",
+    "experiments/merit_runs.py": "4590c66b26639bb549c4de9affcef3730d5af89c762343b59f3db368253a1f64",
+    "adapters/merit_scales.py": "11a6fe6454ef40ca4066f658a711a593df381ab4e5822938db117c156eef9646",
+    "models/tudor/modes.cpp": "da3e3592d4ba9098fdab347160c08c05b8d4966cfeeaec6621b71230c6ab2be1"
+  },
+  "runner": "9b422783d97a921403c86dfc09c2e7ab0b086fb465fb5e2366c59414abddecef",
+  "train": [
+    "Rep. 001",
+    "Rep. 002",
+    "Rep. 003",
+    "Rep. 004",
+    "Rep. 005",
+    "Rep. 006"
+  ],
+  "validation": [
+    "Rep. 007",
+    "Rep. 008"
+  ],
+  "horizon": 100,
+  "substeps": 2,
+  "params": [
+    "EI_Nm2",
+    "kd_Ns_m2",
+    "tc2_plus_Nm",
+    "tc2_minus_Nm",
+    "tc3_plus_Nm",
+    "tc3_minus_Nm",
+    "J2_eff",
+    "b2_eff",
+    "alpha2",
+    "delta2",
+    "width2",
+    "J3_eff",
+    "b3_eff",
+    "alpha3",
+    "delta3",
+    "width3",
+    "c2",
+    "c3"
+  ],
+  "free": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    12,
+    14,
+    15
+  ],
+  "population": 64,
+  "generations": 80,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "widths": [
+    0.3,
+    0.4,
+    0.5,
+    0.6
+  ],
+  "rule": "Screen all four widths on training only. Exclude widths whose dry friction hits zero when a training trajectory is omitted. Rank remaining widths by validation J at seed 43. Repeat the winning profile at 42 and 44. Freeze the lowest validation J of all eligible runs."
+}

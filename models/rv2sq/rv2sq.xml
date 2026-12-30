@@ -1,0 +1,96 @@
+<mujoco model="Mitsubishi RV-2SQ | BIRDy">
+  <!-- BIRDy, TUM-ICS (MIT), RV2SQ.m. SI units. Local frame i is modified DH frame i.
+       ctrl[0:6] = q_ref, ctrl[6:12] = dq_ref. Each joint clips the summed PD torque.
+       Native MJCF uses MuJoCo frictionloss. Use rv2sq.py for BIRDy tanh friction and RK4 or RK1.
+       Geometries are visual only. Link inertia is specified independently. -->
+  <compiler angle="radian" inertiafromgeom="false" autolimits="true"/>
+  <option timestep="0.0002" gravity="0 0 -9.81" integrator="Euler" jacobian="dense"/>
+  <statistic center="0.14 0 0.39" extent="1.05"/>
+  <visual>
+    <global azimuth="127" elevation="-19"/>
+    <headlight ambient="0.36 0.36 0.36" diffuse="0.65 0.65 0.65" specular="0.22 0.22 0.22"/>
+  </visual>
+  <default>
+    <joint type="hinge" axis="0 0 1" limited="true" actuatorfrclimited="true"/>
+    <geom contype="0" conaffinity="0" density="0" group="1" material="shell"/>
+  </default>
+  <asset>
+    <material name="shell" rgba="0.82 0.86 0.9 1" specular="0.34" shininess="0.3"/>
+    <material name="base" rgba="0.16 0.21 0.27 1" specular="0.48" shininess="0.35"/>
+    <material name="steel" rgba="0.42 0.51 0.59 1" specular="0.62" shininess="0.52"/>
+    <material name="trim" rgba="0.72 0.09 0.08 1" specular="0.3"/>
+  </asset>
+  <custom>
+    <numeric name="Kp" data="500000 1000000 900000 800000 500000 500000"/>
+    <numeric name="Kd" data="500 1000 900 800 500 500"/>
+    <numeric name="Ktau" data="0.0347 0.0845 0.0412 0.0165 0.0173 0.0145"/>
+    <numeric name="friction_slope" data="100"/>
+    <numeric name="acceleration_clip" data="500"/>
+  </custom>
+  <worldbody>
+    <light pos="0.4 -0.5 1.5" dir="-0.15 0.2 -1" directional="true"/>
+    <geom name="foot" type="cylinder" size="0.121 0.017" pos="0 0 0.017" material="base"/>
+    <geom type="cylinder" size="0.097 0.059" pos="0 0 0.093"/>
+    <geom type="cylinder" size="0.098 0.007" pos="0 0 0.159" material="base"/>
+    <body name="link1" pos="0 0 0.295" quat="1 0 0 0">
+      <inertial pos="0 0 -0.05" mass="4" quat="0.7071067811865475 0 -0.7071067811865475 0" diaginertia="0.0152 0.0424 0.0424"/>
+      <joint name="j1" range="-4.188790204786391 4.188790204786391" armature="0.01" damping="4.7618" frictionloss="2.8503" actuatorfrcrange="-115 115"/>
+      <geom type="cylinder" size="0.086 0.045" pos="0 0 -0.083"/>
+      <geom type="capsule" fromto="0 -0.048 -0.078 0 -0.048 0" size="0.052"/>
+      <geom type="cylinder" fromto="0 -0.091 0 0 0.025 0" size="0.064"/>
+      <geom type="cylinder" fromto="0 -0.094 0 0 -0.092 0" size="0.04" material="trim"/>
+      <body name="link2" pos="0 0 0" quat="0.5 -0.5 -0.5 -0.5">
+        <inertial pos="0.06 -0.0076 0" mass="5.3" quat="0.9997632224743286 0.007946128157107669 -0.0001330242282902534 -0.02025685907567498" diaginertia="0.4499177161583798 0.499993843265097 0.8500884405765234"/>
+        <joint name="j2" range="-2.094395102393195 2.094395102393195" armature="0.5" damping="13.4593" frictionloss="7.7407" actuatorfrcrange="-115 115"/>
+        <geom type="cylinder" size="0.061 0.027" pos="0 0 0.055"/>
+        <geom type="capsule" fromto="0 0 0.055 0.23 0 0.055" size="0.043"/>
+        <geom type="cylinder" size="0.054 0.027" pos="0.23 0 0.055"/>
+        <geom type="cylinder" size="0.031 0.004" pos="0 0 0.085" material="steel"/>
+        <body name="link3" pos="0.23 0 0" quat="0.7071067811865475 0 0 0.7071067811865475">
+          <inertial pos="0 -0.045 0" mass="4.1" quat="0.01598104182002487 0.7803531442550712 0.6249461789379314 -0.01535740812930339" diaginertia="0.1009207994148241 0.1808101214798158 0.2392690791053602"/>
+          <joint name="j3" range="0 2.792526803190927" armature="0.3253" damping="4.1019" frictionloss="3.3459" actuatorfrcrange="-71 71"/>
+          <geom type="cylinder" size="0.054 0.041" pos="0 0 -0.016"/>
+          <geom type="capsule" fromto="0 0 0 -0.05 -0.026 0" size="0.045"/>
+          <geom type="cylinder" fromto="-0.05 -0.024 0 -0.05 -0.118 0" size="0.045"/>
+          <geom type="cylinder" fromto="-0.05 -0.118 0 -0.05 -0.127 0" size="0.042" material="base"/>
+          <body name="link4" pos="-0.05 -0.27 0" quat="0.7071067811865475 0.7071067811865475 0 0">
+            <inertial pos="0.01 0 -0.13" mass="2.8" quat="0.2514351044359119 -0.7945504483249464 -0.374955551260479 0.4060520999858015" diaginertia="0.04159654734839798 0.04361605495199439 0.05208739769960766"/>
+            <joint name="j4" range="-3.490658503988659 3.490658503988659" armature="0.0416" damping="1.3165" frictionloss="1.6581" actuatorfrcrange="-41.7 41.7"/>
+            <geom type="cylinder" size="0.038 0.051" pos="0 0 -0.092"/>
+            <geom type="capsule" fromto="0 0 -0.05 0 0 0" size="0.032"/>
+            <body name="link5" pos="0 0 0" quat="0.7071067811865475 -0.7071067811865475 0 0">
+              <inertial pos="-0.001 -0.001 0.001" mass="0.8" quat="0 0.7079857128148843 -0.7062267556882845 0" diaginertia="0.02739975124532037 0.06760024875467963 0.0718"/>
+              <joint name="j5" range="-1.570796326794897 1.570796326794897" armature="0.0939" damping="1.4242" frictionloss="2.717" actuatorfrcrange="-41.7 41.7"/>
+              <geom type="cylinder" size="0.034 0.034"/>
+              <geom type="cylinder" fromto="0 -0.019 0 0 -0.052 0" size="0.028"/>
+              <body name="link6" pos="0 -0.07 0" quat="0.7071067811865475 0.7071067811865475 0 0">
+                <inertial pos="0.001 0 0.0005" mass="0.7" quat="0.7071067811865475 0 -0.7071067811865475 0" diaginertia="0.0018 0.0074 0.0076"/>
+                <joint name="j6" range="-6.283185307179586 6.283185307179586" armature="0.0317" damping="0.9244" frictionloss="2.0284" actuatorfrcrange="-27.5 27.5"/>
+                <geom type="cylinder" size="0.026 0.006" pos="0 0 -0.012" material="base"/>
+                <geom name="flange" type="cylinder" size="0.026 0.003" pos="0 0 -0.003" material="steel"/>
+                <site name="tcp" pos="0 0 0" size="0.003" rgba="0.85 0.15 0.05 0.8"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="q1_ref" joint="j1" kp="17350" ctrlrange="-4.188790204786391 4.188790204786391"/>
+    <position name="q2_ref" joint="j2" kp="84500" ctrlrange="-2.094395102393195 2.094395102393195"/>
+    <position name="q3_ref" joint="j3" kp="37080" ctrlrange="0 2.792526803190927"/>
+    <position name="q4_ref" joint="j4" kp="13200" ctrlrange="-3.490658503988659 3.490658503988659"/>
+    <position name="q5_ref" joint="j5" kp="8650" ctrlrange="-1.570796326794897 1.570796326794897"/>
+    <position name="q6_ref" joint="j6" kp="7250" ctrlrange="-6.283185307179586 6.283185307179586"/>
+    <velocity name="dq1_ref" joint="j1" kv="17.35" ctrlrange="-3.926990816987241 3.926990816987241"/>
+    <velocity name="dq2_ref" joint="j2" kv="84.5" ctrlrange="-2.617993877991494 2.617993877991494"/>
+    <velocity name="dq3_ref" joint="j3" kv="37.08" ctrlrange="-4.799655442984406 4.799655442984406"/>
+    <velocity name="dq4_ref" joint="j4" kv="13.2" ctrlrange="-7.190756518216638 7.190756518216638"/>
+    <velocity name="dq5_ref" joint="j5" kv="8.65" ctrlrange="-7.853981633974483 7.853981633974483"/>
+    <velocity name="dq6_ref" joint="j6" kv="7.25" ctrlrange="-12.56637061435917 12.56637061435917"/>
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0.7853981633974483 0 0 0" ctrl="0 0 0.7853981633974483 0 0 0 0 0 0 0 0 0"/>
+  </keyframe>
+</mujoco>

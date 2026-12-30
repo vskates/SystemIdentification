@@ -1,0 +1,18 @@
+{
+  "nnodes-sign": {
+    "steps": 1920,
+    "config": 2
+  },
+  "nnap": {
+    "steps": 1920,
+    "config": 2
+  },
+  "phyann": {
+    "steps": 1920,
+    "config": 3
+  },
+  "nnodes": {
+    "steps": 1920,
+    "config": 2
+  }
+}

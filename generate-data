@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+source scripts/env.sh
+[[ -x .venv/bin/python ]] || { echo "Сначала выполните ./install.sh"; exit 1; }
+[[ $# -le 1 ]] || { echo "Использование: ./generate-data [каталог]"; exit 2; }
+dest=${1:-data/generated}
+[[ ! -e "$dest" ]] || { echo "Каталог уже существует: $dest. Укажите новый путь."; exit 2; }
+python - <<'PY'
+from pathlib import Path
+import hashlib
+p=Path('data/MERIt_TUD01_200g_offline.npz')
+if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest()!=Path('datasets/SHA256SUMS').read_text().splitlines()[1].split()[0]:
+    raise SystemExit('Нужны записи MERIt. Выполните ./fetch-data merit')
+PY
+python group4/simulation/generate.py "$dest"
+echo "Данные сохранены в $dest"
