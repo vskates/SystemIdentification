@@ -3,6 +3,8 @@ import hashlib
 import io
 from pathlib import Path
 import tempfile
+import shutil
+import subprocess
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
@@ -96,7 +98,6 @@ def download(name):
 def prepare(name):
     import numpy as np
     from data import birdy_inputs, merit_inputs
-    from shutil import copyfile
     raw = download(name)
     hashes = manifest('SHA256SUMS')
     folder = Path('datasets', name)
@@ -117,14 +118,21 @@ def prepare(name):
                 with dest.open('rb') as f:
                     if f.readline(100) != b'version https://git-lfs.github.com/spec/v1\n':
                         raise ValueError(f'Проверьте локальный файл {dest}')
-        for dest, src in files.items():
-            if dest.exists() and sha(dest) == hashes[dest]:
-                continue
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            staged = Path(temp, dest.name)
-            if src != staged:
-                copyfile(src, staged)
-            staged.replace(dest)
+        if Path('.git').exists() and shutil.which('git-lfs'):
+            for dest, src in files.items():
+                with src.open('rb') as stream:
+                    subprocess.run(['git', 'lfs', 'clean'], stdin=stream,
+                                   stdout=subprocess.DEVNULL, check=True)
+            subprocess.run(['git', 'lfs', 'checkout', '--', *files], check=True)
+        else:
+            for dest, src in files.items():
+                if dest.exists() and sha(dest) == hashes[dest]:
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                staged = Path(temp, dest.name)
+                if src != staged:
+                    shutil.copyfile(src, staged)
+                staged.replace(dest)
 
 
 if __name__ == '__main__':
