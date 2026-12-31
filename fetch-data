@@ -35,7 +35,10 @@ def digest(f):
         return hashlib.file_digest(stream,'sha256').hexdigest() if hasattr(hashlib,'file_digest') else hashlib.sha256(stream.read()).hexdigest()
 
 if opts.source == 'authors' and not opts.check:
-    python = ROOT/'.venv/bin/python'
+    env = ROOT/'src/.deps/venv'
+    if not env.is_symlink() and (ROOT/'.venv/profile').is_file():
+        env = ROOT/'.venv'
+    python = env.resolve()/'bin/python'
     if not python.is_file():
         raise SystemExit('Сначала выполните ./install.sh')
     subprocess.run([python, '-m', 'scripts.sources', *chosen], check=True,
