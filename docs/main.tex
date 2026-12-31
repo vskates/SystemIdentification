@@ -5,16 +5,35 @@
 \usepackage[english,russian]{babel}
 \usepackage{amsmath,amssymb}
 \usepackage[margin=2.5cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs,array,tikz}
+\usetikzlibrary{arrows.meta,calc}
+\setlength{\emergencystretch}{1.5em}
+\newcommand{\R}{\mathbb R}
+\newcommand{\std}{\operatorname{std}}
+\newcommand{\rms}{\operatorname{rms}}
 \usepackage[hidelinks]{hyperref}
+\definecolor{methodlink}{HTML}{20587B}
+\newcommand{\methodheading}[3]{%
+  \subsection[#1]{#1\\[1pt]{\normalfont\small\color{methodlink}%
+    \href{#2}{Статья}%
+    \if\relax\detokenize{#3}\relax\else
+      \enspace\textcolor{black!55}{$\cdot$}\enspace\href{#3}{Репозиторий}%
+    \fi}}%
+}
 \title{Обзор бейзлайнов}
 \author{}
 \date{}
 \begin{document}
-\maketitle
+\newcommand{\original}{\textit{Исходный метод.}\enspace}
+\newcommand{\adapted}{\textit{Адаптация.}\enspace}
+\begin{center}\LARGE Обзор бейзлайнов\end{center}
 
 \section{Обычная динамика без нейросетевой поправки}
 
-\subsection{\texorpdfstring{\href{https://arxiv.org/pdf/2604.10351}{TrajID-Param}, \href{https://wavegit.mipt.ru/Slavoch/mjx_sysid}{репозиторий}}{TrajID-Param}}
+\methodheading{TrajID-Param}
+  {https://arxiv.org/pdf/2604.10351}
+  {https://wavegit.mipt.ru/Slavoch/mjx_sysid}
 \begingroup
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
@@ -22,66 +41,55 @@
 \setlength{\belowdisplayskip}{4pt}
 \setlength{\abovedisplayshortskip}{3pt}
 \setlength{\belowdisplayshortskip}{3pt}
-\textbf{1. Исходные данные.} На каждой итерации из датасета выбираются $M$
-отрезков экспериментальных траекторий движения привода.
+\original По коротким отрезкам движения привода подбираются параметры симулятора. При заданном угле $u=q^*$ минимизируется ошибка угла
+\[
+\min_{p}\sum_{j,i}\big(q_{i,j}^{\rm mod}(p)-q_{i,j}\big)^2,\qquad
+\tau=k_p(q^*-q^{\rm mod})-k_v\dot q^{\rm mod}.
+\]
+В \href{https://wavegit.mipt.ru/Slavoch/mjx_sysid/-/blob/ae0252d7b659f44df990262e72db9bf312bd0010/config/tasks/roki2.py\#L154-176}{основном варианте} оцениваются $p=(k_p,k_v,J_a)$, где $J_a$~--- приведённый момент инерции привода. В \href{https://wavegit.mipt.ru/Slavoch/mjx_sysid/-/blob/0406ce3fe95f809ee1d5780d0ddf31c2675283ff/examples/minipi_sys_id/run_experiment.py\#L34-58}{другом варианте кода} при заданных $k_p,k_v$ оцениваются $J_a$, момент сухого трения $\tau_c$ и коэффициент вязкого трения $b$.
+
+\adapted В BIRDy заданы и угол, и скорость, поэтому $u=(q^*,\dot q^*)$. Для сравнения с п.~1.3 оцениваются только $K_p,K_d$. Сохраняются короткие отрезки, ошибка углов и дифференцирование через симулятор.
+
+\textbf{1. Исходные данные.} Выбираются $M$ отрезков по $N$ шагов. Управляющее воздействие $u$ задаёт целевые углы и скорости. Измеряются $q,\dot q$. Для различения $K_p,K_d$ ошибки угла и скорости не должны быть пропорциональны.
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^{M},\qquad
 \mathcal D_j=\{u_{i,j},q_{i,j},\dot q_{i,j}\}_{i=0}^{N},\qquad
-u_{i,j}=q_{i,j}^*.
+u_{i,j}=(q_{i,j}^*,\dot q_{i,j}^*).
 \]
-В $i$-м отсчёте $j$-го отрезка управляющим воздействием $u_{i,j}$ служит
-заданный угол $q_{i,j}^*$. Через $q_{i,j}$ и $\dot q_{i,j}$ обозначены
-измеренные угол и угловая скорость.
-
-\textbf{2. Идентифицируемые величины.}
-
-\href{https://wavegit.mipt.ru/Slavoch/mjx_sysid/-/blob/ae0252d7b659f44df990262e72db9bf312bd0010/config/tasks/roki2.py\#L154-176}{\textit{Вариант 1.}}
-Совместно оцениваются коэффициенты ПД-регулятора и дополнительный приведённый
-момент инерции привода~$J_a$.
+\textbf{2. Идентифицируемые величины.} Оцениваются коэффициенты ПД-регуляторов шести суставов. Параметры механической модели и усиления приводов $K_\tau$ заданы.
 \[
-p=(k_p,k_v,J_a)^\top.
+p=(K_p^\top,K_d^\top)^\top\in\mathbb R^{12}.
 \]
-
-\href{https://wavegit.mipt.ru/Slavoch/mjx_sysid/-/blob/0406ce3fe95f809ee1d5780d0ddf31c2675283ff/examples/minipi_sys_id/run_experiment.py\#L34-58}{\textit{Вариант 2.}}
-При фиксированных $k_p$ и $k_v$ оцениваются
-приведённый момент инерции $J_a$, предельный момент сухого трения
-$\tau_c$ и коэффициент вязкого трения~$b$.
-\[
-p=(J_a,\tau_c,b)^\top.
-\]
-
-\textbf{3. Модель системы (динамики и управления).} На $j$-м отрезке траектории из датасета
-задаётся измеренное начальное состояние и воспроизводятся в симуляторе команды $u$.
+\textbf{3. Модель системы (динамики и управления).} $U_{i,j}$~--- команды между отсчётами $i$ и $i+1$ отрезка $j$. Начальное состояние измерено.
 \[
 \begin{cases}
-y_{0,j}^{\mathrm{mod}}=(q_{0,j},\dot q_{0,j})^\top,\\
-\tau_{i,j}=k_p(u_{i,j}-q_{i,j}^{\mathrm{mod}})-k_v\dot q_{i,j}^{\mathrm{mod}},\\
-y_{i+1,j}^{\mathrm{mod}}=\Phi_p(y_{i,j}^{\mathrm{mod}},u_{i,j},\Delta t).
+y_{0,j}^{\mathrm{mod}}=(q_{0,j},\dot q_{0,j}),\\
+\tau=\operatorname{sat}\!\left(K_\tau\odot
+\big[K_p\odot(q^*-q^{\mathrm{mod}})+K_d\odot(\dot q^*-v)\big]\right),\\
+y_{i+1,j}^{\mathrm{mod}}=\Phi_p(y_{i,j}^{\mathrm{mod}},U_{i,j},\Delta t).
 \end{cases}
 \]
-Здесь $y^{\mathrm{mod}}=(q^{\mathrm{mod}},\dot q^{\mathrm{mod}})^\top$;
-параметризованный оператор $\Phi_p$ задаёт один шаг интегрирования уравнений движения
-в MuJoCo~MJX (дифференцируемый симулятор).
+Здесь $y=(q,\dot q)$. Оператор $\Phi_p$ задаёт переход между отсчётами в дифференцируемом симуляторе MuJoCo~MJX. В обратной связи $v$ сначала равна измеренной скорости, далее вычисляется по разности расчётных углов. При обучении применяется явный метод Эйлера (35 или 36 шагов по 0,2~мс), при проверке на всей записи~--- метод Рунге--Кутты 4-го порядка. Здесь $\odot$~--- покомпонентное умножение, $\operatorname{sat}$ ограничивает момент.
 
-\textbf{4. Критерий идентификации.} Минимизируется средний квадрат отклонения
-расчётного угла от измеренного на $M$ отрезках траекторий по $N$ шагов в каждом.
+\textbf{4. Критерий идентификации.} Минимизируется средний квадрат ошибки углов.
 \[
-\hat p=\operatorname*{arg\,min}_{p\in P}J(p),\qquad
-J(p)=\frac{1}{MN}\sum_{j=1}^{M}\sum_{i=1}^{N}
-\bigl(q_{i,j}^{\mathrm{mod}}(p)-q_{i,j}\bigr)^2.
+\hat p=\operatorname*{arg\,min}_{p>0}J(p),\qquad
+J(p)=\frac{1}{6MN}\sum_{j=1}^{M}\sum_{i=1}^{N}
+\|q_{i,j}^{\mathrm{mod}}(p)-q_{i,j}\|_2^2.
 \]
-\textbf{5. Алгоритм идентификации.} На заранее собранном датасете
-оценка $p$ обновляется методом Adam:
+\textbf{5. Алгоритм идентификации.} При $p_0=0{,}8p_{\text{ист}}$ метод Adam обновляет $w=\log(p/p_0)$, что сохраняет положительность $p$.
 \[
-p_{k+1}=p_k-\eta\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},
+w_{k+1}=w_k-\eta\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},\qquad p_{k+1}=p_0\odot\exp(w_{k+1}),
 \]
 где $\hat m_k$ и $\hat v_k$ --- скорректированные оценки первого и второго
 моментов градиента, $\eta$ --- шаг обучения, $\varepsilon_A$ --- константа
-численной устойчивости.
+численной устойчивости. Градиент вычисляется обратным дифференцированием 12 переходов по 64 случайным отрезкам. Из 100 итераций при $\eta=0{,}01$ выбирается минимум $J$ на 64 фиксированных отрезках валидации.
 \par\endgroup
 \newpage
 
-\subsection{\texorpdfstring{\href{https://www.mdpi.com/2076-3417/11/9/4303}{DIDIM (BIRDy)}, \href{https://github.com/TUM-ICS/BIRDy}{репозиторий}}{DIDIM (BIRDy)}}
+\methodheading{DIDIM (BIRDy)}
+  {https://arxiv.org/pdf/1009.4556}
+  {https://github.com/TUM-ICS/BIRDy}
 \begingroup
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{3pt}
@@ -90,61 +98,56 @@ p_{k+1}=p_k-\eta\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},
 \setlength{\abovedisplayshortskip}{2pt}
 \setlength{\belowdisplayshortskip}{2pt}
 \setlength{\baselineskip}{12.7pt}
-\textbf{1. Исходные данные.} Для идентификации используется одна целевая
-траектория из $N$ последовательных отсчётов.
+\original По измеренным моментам оцениваются параметры инерции и трения. Производная расчётных моментов по параметрам приближается регрессором обратной динамики $W_k$.
+\[
+\min_p\|\tau-\tau^{\rm mod}(p)\|_2^2,\qquad
+\left.\frac{\partial\tau^{\rm mod}}{\partial p}\right|_{p_k}\simeq W_k.
+\]
+При изменении оценки инерции в статье пересчитывается усиление по скорости.
+
+\adapted В BIRDy регулятор задан, поэтому $K_p,K_d$ фиксируются. Сохраняется пересчёт $W_k$. Чтобы учесть разброс ошибок по суставам, на каждом шаге решается задача $\min_p\|\tau-W_k p\|^2_{\Sigma_k^{-1}}$.
+
+\textbf{1. Исходные данные.} Используется одна траектория из $N$ отсчётов. Заданы управляющие воздействия $u_i$ и измеренные моменты приводов $\tau_i$.
 \[
 \mathcal D=\{u_i,\tau_i\}_{i=1}^{N},\qquad u_i=(q_i^*,\dot q_i^*).
 \]
-В каждом отсчёте $i$ задано управляющее воздействие $u_i$ и зарегистрирован
-вектор моментов приводов $\tau_i$.
-
 \textbf{2. Идентифицируемые величины.} В вектор $p$ входят базовые массо-инерционные
-параметры $p_{\mathrm{in}}$, учитывающие массы звеньев, их статические моменты,
+параметры $p_{\mathrm{in}}\in\R^{40}$, учитывающие массы звеньев, их статические моменты,
 компоненты тензоров инерции звеньев и приведённые моменты инерции приводов;
-моменты сухого трения $\tau_c$ и коэффициенты вязкого трения $b$ в суставах.
+моменты сухого трения $\tau_c\in\R^6$ и коэффициенты вязкого трения $b\in\R^6$ в суставах.
 \[
-p=(p_{\mathrm{in}}^\top,\tau_c^\top,b^\top)^\top.
+p=(p_{\mathrm{in}}^\top,\tau_c^\top,b^\top)^\top\in\mathbb R^{52}.
 \]
 
-\textbf{3. Модель системы.} На итерации $k$ прямая задача динамики решается
-при текущей оценке параметров $p_k$. Коэффициенты ПД-регулятора $K_p$, $K_d$
-и коэффициенты усиления приводов $K_\tau$ фиксированы.
-Целевые углы $q_i^*$ и угловые скорости $\dot q_i^*$ суставов
-берутся из исходных данных $\mathcal D$.
+\textbf{3. Модель системы.} На итерации $k$ по заданию из $\mathcal D$ решается прямая задача динамики при $p_k$ и известных усилениях приводов $K_\tau$.
 \[
 \begin{cases}
-\tau^{\mathrm{mod}}=K_\tau\!\left[K_p(q^*-q^{\mathrm{mod}})
-+K_d(\dot q^*-\dot q^{\mathrm{mod}})\right],\\[2pt]
+\tau^{\mathrm{mod}}=\operatorname{sat}\!\left(K_\tau\odot\left[K_p\odot(q^*-q^{\mathrm{mod}})
++K_d\odot(\dot q^*-v)\right]\right),\\[2pt]
 \ddot q^{\mathrm{mod}}=M^{-1}(q^{\mathrm{mod}},p_k)
 \left[\tau^{\mathrm{mod}}-h(q^{\mathrm{mod}},\dot q^{\mathrm{mod}},p_k)\right].
 \end{cases}
 \]
-Здесь $M$~--- матрица инерции, в вектор $h$ входят кориолисовы и центробежные
-моменты, моменты сил тяжести и трения.
+Здесь $M$~--- матрица инерции, в $h$ входят скоростные члены, гравитация и трение $b\odot\dot q+\tau_c\odot\tanh(100\dot q)$. Из $(q_0^*,\dot q_0^*)$ выполняются шаги явного метода Эйлера ($10/50001$~с). Скорость $v$ обновляется по разности углов.
 
-По расчётным углам, скоростям и ускорениям
-$(q^{\mathrm{mod}},\dot q^{\mathrm{mod}},\ddot q^{\mathrm{mod}})$ для каждого отсчёта $i$
-строится матрица $Y_{i,k}$ обратной динамики. При заданном движении
-моменты приводов линейно зависят от параметров модели.
+По расчётным углам, скоростям и ускорениям строится регрессор $Y_{i,k}$. При заданном движении моменты линейно зависят от $p$.
 \[
 Y_{i,k}=Y(q_i^{\mathrm{mod}},\dot q_i^{\mathrm{mod}},\ddot q_i^{\mathrm{mod}}),
 \qquad \tau_i^{\mathrm{mod}}=Y_{i,k}\,p_k.
 \]
-Матрицы $Y_{i,k}$ и измеренные моменты $\tau_i$ объединяются по всем $N$ отсчётам.
+К столбцам регрессора и измеренным моментам применяется одна и та же операция $\mathcal B$ (по 50 крайних отсчётов отбрасываются, после фильтра Чебышёва I рода порядка 8 с пульсациями 0,05~дБ и срезом $0{,}2$ частоты Найквиста берётся каждый четвёртый отсчёт).
 \[
-W_k=\begin{bmatrix}Y_{1,k}\\ \vdots\\Y_{N,k}\end{bmatrix},
-\qquad
-\tau=\begin{bmatrix}\tau_1\\ \vdots\\\tau_N\end{bmatrix}.
+W_k=\mathcal B\!\left([Y_{1,k}^\top,\ldots,Y_{N,k}^\top]^\top\right),\quad
+\tau=\mathcal B\!\left([\tau_1^\top,\ldots,\tau_N^\top]^\top\right).
 \]
 
 \textbf{4. Критерий идентификации.} На каждой итерации $k$ минимизируется взвешенная ошибка моментов
 \[
 J_k(p)=(\tau-W_kp)^\top\Sigma_k^{-1}(\tau-W_kp),
 \]
-где $\Sigma_k$~--- диагональная матрица оценок дисперсий ошибок моментов.
+где на диагонали $\Sigma_k$ повторяются оценки дисперсии ошибок по суставам. Для каждого сустава по QR-разложению его блока оставляются столбцы с $|R_{ll}|\geq1$. Сумма квадратов остатков регрессии делится на число отсчётов за вычетом числа оставленных столбцов. Для единственности общей оценки требуется $\operatorname{rank}W_k=52$.
 
-\textbf{5. Алгоритм идентификации.} На каждой итерации $k$ при текущей оценке $p_k$
-рассчитывается траектория и строится матрица $W_k$. Параметры обновляются
+\textbf{5. Алгоритм идентификации.} По траектории при $p_k$ строится $W_k$. Параметры обновляются
 \href{https://github.com/TUM-ICS/BIRDy/blob/main/Benchmark/Robot_Identification_Algorithms/DIDIM/DIDIM_identification.m\#L44-L107}{взвешенным методом наименьших квадратов}:
 \[
 p_{k+1}=\operatorname*{arg\,min}_{p} J_k(p)
@@ -152,69 +155,58 @@ p_{k+1}=\operatorname*{arg\,min}_{p} J_k(p)
 e_{k+1}=\|\tau-W_kp_{k+1}\|_2.
 \]
 Итерации прекращаются при выполнении хотя бы одного
-\href{https://github.com/TUM-ICS/BIRDy/blob/main/Benchmark/Robot_Identification_Algorithms/DIDIM/DIDIM_identification.m\#L238-L262}{условия}.
+\href{https://github.com/TUM-ICS/BIRDy/blob/main/Benchmark/Robot_Identification_Algorithms/DIDIM/DIDIM_identification.m\#L238-L262}{условия}. Здесь $\varepsilon_1=\varepsilon_2=0{,}025$, $e_0=1$.
 \[
 \frac{|e_{k+1}-e_k|}{e_k}<\varepsilon_1,\qquad
 \max_j\left|\frac{p_{k+1,j}-p_{k,j}}{p_{k,j}}\right|<\varepsilon_2,\qquad
-k+1\geq k_{\max}.
+k+1\geq 9.
 \]
 \par\endgroup
 
 
 \newpage
-\subsection{\texorpdfstring{\href{https://arxiv.org/pdf/2405.05941\#page=5}{SIMPLER}, \href{https://github.com/simpler-env/SimplerEnv/tree/main/tools/sysid}{репозиторий}}{SIMPLER}}
-\begingroup\small
+\methodheading{SIMPLER}
+  {https://arxiv.org/pdf/2405.05941\#page=5}
+  {https://github.com/simpler-env/SimplerEnv/tree/main/tools/sysid}
+\begingroup
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{3pt}
 \setlength{\abovedisplayskip}{3pt}
 \setlength{\belowdisplayskip}{2pt}
 \setlength{\abovedisplayshortskip}{3pt}
 \setlength{\belowdisplayshortskip}{3pt}
-\textbf{1. Исходные данные.} Из \href{https://github.com/simpler-env/SimplerEnv/blob/main/tools/sysid/prepare_sysid_dataset.py\#L79-L132}{датасета}
-выбираются $M$ экспериментальных траекторий движения захвата.
-В $j$-й траектории зарегистрировано $N_j$ отсчётов.
+\original По \href{https://github.com/simpler-env/SimplerEnv/blob/main/tools/sysid/prepare_sysid_dataset.py\#L79-L132}{записям движения захвата} методом имитации отжига подбираются коэффициенты ПД-регулятора по ошибкам положения $J_r$ и ориентации $J_R$. Из \href{https://github.com/simpler-env/SimplerEnv/blob/main/tools/sysid/sysid.py\#L55-L98}{команд смещения и поворота} формируется целевая поза, затем решается \href{https://arxiv.org/pdf/2405.05941\#page=17}{обратная задача кинематики}.
 \[
-\mathcal D=\{\mathcal D_j\}_{j=1}^{M},\qquad
-\mathcal D_j=\{u_{i,j},r_{i,j},R_{i,j}\}_{i=0}^{N_j-1},\qquad
-u_{i,j}=(\Delta r_{i,j},\Delta R_{i,j}).
-\]
-Управляющее воздействие $u_{i,j}$ задаёт смещение $\Delta r_{i,j}$ и поворот
-$\Delta R_{i,j}$ захвата.
-
-\textbf{2. Идентифицируемые величины.} Для каждого из $n$ суставов манипулятора
-оцениваются коэффициенты жёсткости и демпфирования ПД-регулятора.
-\[
-p=(k_{p,1},\ldots,k_{p,n},k_{d,1},\ldots,k_{d,n})^\top.
+(\Delta r,\Delta R)\longmapsto(r^*,R^*)\longmapsto q^*,\qquad
+\min_{K_p,K_d}(J_r+J_R).
 \]
 
-\textbf{3. Модель системы.} По каждой \href{https://github.com/simpler-env/SimplerEnv/blob/main/tools/sysid/sysid.py\#L55-L98}{команде}
-$u_{i,j}$ задаётся целевая поза захвата $(r_{i+1,j}^*,R_{i+1,j}^*)$.
-Для этой позы из \href{https://arxiv.org/pdf/2405.05941\#page=17}{обратной задачи кинематики}
-определяются целевые углы суставов $q_{i+1,j}^*$.
+\adapted В BIRDy уже заданы $(q^*,\dot q^*)$, поэтому обратная кинематика не требуется. Сохраняются отжиг и критерий $J_r+J_R$ по всей траектории. Обе позы вычисляются прямой кинематикой.
 
-На каждом шаге интегрирования вычисляются моменты в суставах и решается
-прямая задача динамики:
+\textbf{1. Исходные данные.} Для $M$ траекторий известны управляющие воздействия $u_{i,j}$ и измеренные углы $q_{i,j}$. По углам прямой кинематикой вычисляются положение $r_{i,j}$ и ориентация $R_{i,j}$ захвата.
+\[
+\mathcal D=\{\mathcal D_j\}_{j=1}^{M},\quad
+\mathcal D_j=\{u_{i,j},r_{i,j},R_{i,j}\}_{i=0}^{N_j-1},\quad
+u_{i,j}=(q^*_{i,j},\dot q^*_{i,j}),\quad (r_{i,j},R_{i,j})=\operatorname{FK}(q_{i,j}).
+\]
+
+\textbf{2. Идентифицируемые величины.} Для каждого из шести суставов оцениваются два коэффициента ПД-регулятора.
+\[
+p=(K_p^\top,K_d^\top)^\top=(k_{p,1},\ldots,k_{p,n},k_{d,1},\ldots,k_{d,n})^\top\in\R^{12},\quad n=6.
+\]
+
+\textbf{3. Модель системы.} В начале каждой траектории задаются начальные углы и скорости из задания. Далее моменты вычисляются по тому же закону, что в п.~1.1.
 \[
 \begin{cases}
-\tau_\ell=k_{p,\ell}(q_\ell^*-q_\ell^{\mathrm{mod}})
--k_{d,\ell}\dot q_\ell^{\mathrm{mod}},\qquad \ell=1,\ldots,n,\\[2pt]
+(q_{0,j}^{\rm mod},\dot q_{0,j}^{\rm mod})=(q^*_{0,j},\dot q^*_{0,j}),\\[2pt]
+\tau=\operatorname{sat}\!\left(K_\tau\odot
+\big[K_p\odot(q^*-q^{\mathrm{mod}})+K_d\odot(\dot q^*-v)\big]\right),\\[2pt]
 \ddot q^{\mathrm{mod}}=M^{-1}(q^{\mathrm{mod}},\theta)
-\left[\tau-h(q^{\mathrm{mod}},\dot q^{\mathrm{mod}},\theta)\right].
+\left[\tau-h(q^{\mathrm{mod}},\dot q^{\mathrm{mod}},\theta)\right],\\[2pt]
+(r_{i,j}^{\rm mod},R_{i,j}^{\rm mod})=\operatorname{FK}(q_{i,j}^{\rm mod}).
 \end{cases}
 \]
-Здесь $\tau=(\tau_1,\ldots,\tau_n)^\top$.
-Параметры $\theta$ механической модели известны.
-
-По расчётным углам суставов определяются положение и ориентация захвата
-перед подачей очередной команды.
-\[
-\begin{cases}
-(r_{0,j}^{\mathrm{mod}},R_{0,j}^{\mathrm{mod}})=(r_{0,j},R_{0,j}),\\[2pt]
-(r_{i,j}^{\mathrm{mod}},R_{i,j}^{\mathrm{mod}})
-=\operatorname{Sim}_p\!\left(r_{0,j},R_{0,j},\{u_{s,j}\}_{s=0}^{i-1}\right),
-\quad i=1,\ldots,N_j-1.
-\end{cases}
-\]
+При известных $\theta,K_\tau$ применяется метод Рунге--Кутты 4-го порядка с шагом 0,2~мс. На шаге момент и трение фиксированы. Сравниваются позы в одни и те же моменты времени. При слабом влиянии сустава на позу его коэффициенты трудно различить.
 
 \textbf{4. Критерий идентификации.} Минимизируется сумма ошибок положения
 и ориентации захвата. Ошибка \href{https://github.com/simpler-env/SimplerEnv/blob/main/tools/sysid/sysid.py\#L100-L169}{усредняется}
@@ -230,8 +222,7 @@ J(p)=\frac{1}{M}\sum_{j=1}^{M}\frac{1}{N_j}\sum_{i=0}^{N_j-1}
 
 \textbf{5. Алгоритм идентификации.} Параметры подбираются
 \href{https://github.com/simpler-env/SimplerEnv/blob/main/tools/sysid/sysid.py\#L240-L268}{методом имитации отжига}.
-Диапазон каждого параметра приводится к $[0,1]$. На итерации $k$ к текущему
-вектору $p_k$ добавляется случайное возмущение в пределах заданных границ.
+Диапазон каждого параметра приводится к $[0,1]$. К каждой координате прибавляется независимое возмущение из $U[-0{,}5,0{,}5]$ с ограничением результата на $[0,1]$.
 Для пробного вектора $p'$ повторно рассчитываются все траектории.
 \[
 \Delta J_k=J(p')-J(p_k),\qquad
@@ -242,24 +233,29 @@ p_k, & \text{иначе}.
 \end{cases}
 \]
 Здесь $\xi_k$~--- случайная величина, равномерно распределённая на $[0,1]$.
-Температура отжига $T_k$ \href{https://github.com/nathanrooy/simulated-annealing/blob/master/simulated_annealing/sa.py\#L85-L132}{линейно снижается}.
+Температура отжига $T_k$ \href{https://github.com/nathanrooy/simulated-annealing/blob/master/simulated_annealing/sa.py\#L167-L169}{линейно снижается} по закону $T_k=1{,}5(1-k/640)$, $k=0,\ldots,638$.
 
-Поиск проводится в три этапа. На каждом этапе $m$ из множества $P_m$
-проверенных векторов выбирается вектор с наименьшей ошибкой.
+Поиск проводится в три этапа. На этапе $m$ проверяются начальный вектор и 639 предложений. Из множества $P_m$ выбирается вектор с наименьшей ошибкой.
 \[
 \hat p_m=\operatorname*{arg\,min}_{p\in P_m} J(p),\qquad
 m=1,2,3,\qquad \hat p=\hat p_3.
 \]
-Перед следующим этапом диапазон поиска сужается, а $\hat p_m$
-принимается за начальное приближение.
+При $\hat p_0=p_0$ на этапе $m$ границы равны $\max(0{,}1p_0,\hat p_{m-1}-2^{-m}p_0)$ и $\hat p_{m-1}+2^{-m}p_0$.
 \par\endgroup
 
 \newpage
 
 
 \section{Обычная динамика с нейросетевой поправкой}
+\noindent В пп.~2.1--2.3 заданы геометрия робота и $g$. При $\Delta t=1/140$~с используются шесть моментов приводов. Нормировка $\bar a=(a-\mu_a)/\sigma_a$ выполняется покомпонентно по обучающим записям. Для каждого оцениваемого физического параметра вводится свободная переменная $\delta_l$.
+\[
+p_l=p_{0,l}+0{,}6\max(|p_{0,l}|,10^{-4})\tanh\delta_l,\qquad \delta_l^{(0)}=0.
+\]
+\noindent В основном эксперименте на BIRDy для групп 1 и 2 задано $p_0=0{,}8p_{\text{ист}}$. В пп.~2.1 и 2.2 отрезки сдвигаются на 12 шагов, последний совмещается с концом записи. После инициализации подаются только моменты.
 
-\subsection{\texorpdfstring{\href{https://doi.org/10.1016/j.neucom.2026.133755}{NNODEs с поправкой к суставному моменту}}{NNODEs с поправкой к суставному моменту}}
+\methodheading{NNODEs с поправкой к суставному моменту}
+  {https://doi.org/10.1016/j.neucom.2026.133755}
+  {}
 \begingroup
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
@@ -267,74 +263,78 @@ m=1,2,3,\qquad \hat p=\hat p_3.
 \setlength{\belowdisplayskip}{4pt}
 \setlength{\abovedisplayshortskip}{3pt}
 \setlength{\belowdisplayshortskip}{3pt}
-\textbf{1. Исходные данные.} Синхронно измеряются углы суставов $q^{\text{изм}}$
-и токи двигателей~$I$.
+\original По углам и вычисленным из токов моментам оцениваются параметры механики, трения LuGre и сети. Для каждого сустава $z$~--- внутреннее состояние трения, $h$~--- состояние сети. Их вклады в момент суммируются.
+\[
+\tau_{\rm LuGre}+d_\theta(h)=\sigma_0z+\sigma_1\dot z+\sigma_2\dot q+d_\theta(h).
+\]
+
+\adapted В BIRDy уже измерен момент привода. Как в DIDIM, используются сухое и вязкое трение. Для сухого трения принимается $\operatorname{sign}(0)=0$. Внутреннее состояние трения $z$ исключается, состояние сети $h$ сохраняется.
+\[
+\tau_{\rm LuGre}(z,\dot z,\dot q)+d_\theta(h)
+\quad\longrightarrow\quad
+\tau_c\operatorname{sign}(\dot q)+b\dot q+d_\theta(h).
+\]
+\textbf{1. Исходные данные.} Измеренные углы и моменты фильтруются до выделения отрезков. Скорости вычисляются по разностям углов после фильтрации $\mathcal F$ (фильтр с конечной импульсной характеристикой, 31 коэффициент, окно Хэмминга, срез 12~Гц, два прохода).
+\[
+u=\mathcal F(\tau^{\text{изм}}),\qquad q=\mathcal F(q^{\text{изм}}),\qquad
+\dot q_{i,j}\simeq\frac{q_{i,j}-q_{i-1,j}}{\Delta t}.
+\]
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^{M},\qquad
 \mathcal D_j=\{u_{i,j},q_{i,j},\dot q_{i,j}\}_{i=0}^{N_j-1}.
 \]
-Управляющим воздействием служит отфильтрованный момент привода $u_{i,j}$.
-\[
-u_{i,j}=[\mathcal F(K C I)]_{i,j},\qquad
-q_{i,j}=[\mathcal F(q^{\text{изм}})]_{i,j},\qquad
-\dot q_{i,j}\simeq\frac{q_{i,j}-q_{i-1,j}}{\Delta t}.
-\]
-$\mathcal F$~-- фильтрация каждой траектории,
-$K$ и $C$~-- передаточное число и постоянная момента двигателя соответственно.
-
 \textbf{2. Идентифицируемые величины.} Оцениваются базовые массо-инерционные
 параметры $p_{\mathrm{in}}$, моменты сухого трения $\tau_c$, коэффициенты вязкого
-трения $b$, параметры рекуррентной сети $\omega$ и постоянная времени $t_h$.
+трения $b$, параметры рекуррентной сети $\omega$ и постоянная времени $t_h$. В модели 52 физических параметра, 5226 параметров сети и один параметр времени.
 \[
 p=(p_{\mathrm{in}}^\top,\tau_c^\top,b^\top)^\top,\qquad
-\theta=(\omega^\top,t_h)^\top.
+\theta=(\omega^\top,t_h)^\top,\quad t_h=\max(\Delta t,\exp l_h),\quad t_h^{(0)}=0{,}02~\text{с}.
 \]
-\textbf{3. Модель системы.} По углам, скоростям и моментам приводов обновляется скрытое состояние сети $h$
-и вычисляется поправка $d_\theta$ к суставным моментам.
+\textbf{3. Модель системы.} По углам, скоростям и моментам обновляется состояние сети $h$ и вычисляется добавка $d_\theta$ к моментам сопротивления.
 \[
 \begin{cases}
 \tau_{\mathrm{fr}}(\dot q)=\tau_c\odot\operatorname{sign}(\dot q)+b\odot\dot q,\\[2pt]
-t_h\dot h=\operatorname{GRU}_{\omega}(q,\dot q,u,h)-h,\qquad
-d_\theta=N_{\omega}(h),\\[2pt]
+t_h\dot h=\operatorname{GRU}_{\omega}(a,h)-h,\qquad a=\operatorname{LayerNorm}(\bar q,\overline{\dot q},\bar u),\\
+d_\theta=g_u\odot\tanh(W_oh+b_o),\qquad g_u=\min(12,\max(2,\sigma_u)),\\[2pt]
 M(q,p_{\mathrm{in}})\ddot q+C(q,\dot q,p_{\mathrm{in}})\dot q+
 G(q,p_{\mathrm{in}})+\tau_{\mathrm{fr}}(\dot q)+d_\theta=u.
 \end{cases}
 \]
-В данном варианте начальные углы и скорости берутся из нулевого отсчёта
-$j$-й траектории датасета. Начальное состояние сети $h_{0,j}$ задаётся отдельно.
+На входе 18 величин, в $h$~--- 32, на выходе~--- 6 моментов в Н$\cdot$м. У слоя нормировки 36 обучаемых коэффициентов, у GRU~--- 4992, у выходного слоя~--- 198. Измеренные углы и скорости задаются в начале отрезка, $h_{0,j}=0$. Память сети ограничена этим отрезком.
 \[
 \begin{cases}
 s^{\mathrm{mod}}_{0,j}=(q_{0,j},\dot q_{0,j},h_{0,j}),\\[2pt]
 s^{\mathrm{mod}}_{i+1,j}=\Phi_{p,\theta}(s^{\mathrm{mod}}_{i,j},u_{i,j},\Delta t).
 \end{cases}
 \]
-\textbf{4. Критерий идентификации.} Минимизируется сумма квадратов отклонений
-расчётных углов и скоростей от измеренных по всем траекториям.
+\newpage
+\textbf{4. Критерий идентификации.} На отрезках по $N_j-1=12$ шагов минимизируется ошибка прогноза углов и скоростей со штрафом за величину поправки.
 \[
 J_\lambda(p,\theta)=
-\sum_{j=1}^{M}\sum_{i=0}^{N_j-2}\!\left(
+\frac{1}{12M}\sum_{j=1}^{M}\sum_{i=0}^{N_j-2}\!\left(
 \|q^{\mathrm{mod}}_{i+1,j}-q_{i+1,j}\|_2^2+
 \|\dot q^{\mathrm{mod}}_{i+1,j}-\dot q_{i+1,j}\|_2^2+
 \lambda\|d_{\theta,i,j}\|_2^2\right).
 \]
-\textbf{5. Алгоритм идентификации.} На заранее собранном датасете методом Adam
-сначала оценивается $p$ без поправки, затем при фиксированном $p$ обучается сеть.
+\textbf{5. Алгоритм идентификации.} Выполняются три этапа обучения методом Adam. Сначала оценивается $p$ без поправки, затем при фиксированном $p$ обучается сеть.
 На третьем этапе обе группы параметров уточняются совместно.
 \[
 w_{k+1}=w_k-\eta_k\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},
 \qquad w=
 \begin{cases}
-p & \text{на первом этапе},\\
+\delta & \text{на первом этапе},\\
 \theta & \text{на втором этапе},\\
-(p^\top,\theta^\top)^\top & \text{на третьем этапе}.
+(\delta^\top,\theta^\top)^\top & \text{на третьем этапе}.
 \end{cases}
 \]
-Градиент $\nabla_w J_\lambda$ вычисляется методом сопряжённых переменных.
-Переход между этапами определяется числом эпох, значением $J_\lambda$ и скоростью его изменения.
-\par\endgroup
-\newpage
+На каждом этапе выполняется 640 обновлений по 64 отрезкам, $\lambda=10^{-4}$. Шаги для $\delta$ и $\theta$ равны $0{,}01$ и $0{,}008$, на последнем этапе оба умножаются на $0{,}35$. Градиент вычисляется через всю последовательность явных шагов Эйлера.
 
-\subsection{\texorpdfstring{\href{https://arxiv.org/pdf/1910.12212}{NNAP с поправкой к суставному моменту}}{NNAP с поправкой к суставному моменту}}
+В пп.~2.1--2.3 Adam обновляет физические параметры через $p(\delta)$. При смене этапа его моменты обнуляются. Норма градиента ограничивается числом 5. Из четырёх равноотстоящих проверок последнего этапа выбирается минимум ошибки на валидации (средняя RMSE углов в пп.~2.1 и 2.2, критерий ускорений в п.~2.3).
+\par\endgroup
+
+\methodheading{NNAP с поправкой к суставному моменту}
+  {https://arxiv.org/pdf/1910.12212}
+  {}
 \begingroup
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
@@ -342,7 +342,20 @@ p & \text{на первом этапе},\\
 \setlength{\belowdisplayskip}{4pt}
 \setlength{\abovedisplayshortskip}{3pt}
 \setlength{\belowdisplayshortskip}{3pt}
-\textbf{1. Исходные данные.} Для каждой из $M$ траекторий синхронно регистрируются
+\original Для кривошипно-ползунного механизма совместно оцениваются момент инерции кривошипа $J_1$, вязкое трение $B_m$, масса ползуна $m_3$ и веса сети. Сеть оценивает суммарную силу пружины и трения на ползуне. Ошибки угла и скорости $x=(q,\dot q)$ взвешены матрицей $C$.
+\[
+d=d(q),\qquad \dot d=d'(q)\dot q,\qquad \widehat F=N_\omega(d,\dot d),\qquad
+\min_{J_1,B_m,m_3,\omega}\sum_{j,i}\|x_{i,j}^{\rm mod}-x_{i,j}\|_C^2.
+\]
+
+\adapted В BIRDy требуется учесть сухое трение в суставах. Сохраняется совместная оценка $p$ и $\omega$ по ошибке состояния. Одну силу заменяют шесть моментов.
+\[
+\widehat F=N_\omega(d,\dot d)\quad\longrightarrow\quad
+d_{\omega,\ell}=N_{\omega_\ell}(\dot q_\ell/\sigma_\ell),\qquad \ell=1,\ldots,6.
+\]
+Для сравнения с п.~2.1 вводится тот же штраф за величину поправки.
+
+\textbf{1. Исходные данные.} Для каждого из $M$ отрезков известны
 углы суставов $q_{i,j}$, угловые скорости $\dot q_{i,j}$ и управляющие воздействия $u_{i,j}$ (моменты приводов).
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^{M},\qquad
@@ -351,11 +364,12 @@ p & \text{на первом этапе},\\
 
 \textbf{2. Идентифицируемые величины.} Оцениваются базовые массо-инерционные
 параметры $p_{\mathrm{in}}$, коэффициенты вязкого трения $b$ и параметры нейросетей
-$\omega$, аппроксимирующих моменты сухого трения.
+$\omega$, аппроксимирующих моменты сухого трения. В $p$ входят 40 инерционных параметров и 6 коэффициентов трения. У каждой из шести сетей свой набор весов.
 \[
 p=(p_{\mathrm{in}}^\top,b^\top)^\top,\qquad
 \omega=(\omega_1^\top,\ldots,\omega_6^\top)^\top.
 \]
+\newpage
 \textbf{3. Модель системы.} Момент сухого трения задаётся покомпонентно.
 \[
 d^*(\dot q)=\tau_c\odot\tanh(100\dot q).
@@ -371,9 +385,9 @@ M(q,p_{\mathrm{in}})\ddot q+C(q,\dot q,p_{\mathrm{in}})\dot q+
 G(q,p_{\mathrm{in}})+\tau_{\mathrm{fr}}(\dot q)+d_\omega(\dot q)=u.
 \end{cases}
 \]
-Здесь $\sigma_\ell$~-- стандартное отклонение $\dot q_\ell$ на обучающих траекториях.
+Здесь $\sigma_\ell$~-- стандартное отклонение $\dot q_\ell$ на обучающих траекториях. У сетей $1\to292\to1$ по 877 параметров, всего 5262. Выход линейный в Н$\cdot$м без дополнительного масштабирования. Одинаковой скорости всегда соответствует один момент, поэтому зависимость от предыстории не учитывается.
 
-Начальные углы и скорости берутся из нулевого отсчёта $j$-й траектории датасета.
+Начальные углы и скорости берутся из первого отсчёта каждого отрезка.
 Система $\dot s=f(s,u;p,\omega)$ интегрируется методом Эйлера.
 \[
 \begin{cases}
@@ -382,26 +396,27 @@ s^{\mathrm{mod}}_{i+1,j}=s^{\mathrm{mod}}_{i,j}
 +\Delta t_i\,f(s^{\mathrm{mod}}_{i,j},u_{i,j};p,\omega).
 \end{cases}
 \]
-\textbf{4. Критерий идентификации.} Минимизируется сумма квадратов отклонений
-расчётных углов и скоростей от измеренных по всем траекториям.
+\textbf{4. Критерий идентификации.} На отрезках по $N_j-1=12$ шагов минимизируется ошибка прогноза углов и скоростей со штрафом за величину поправки, $\lambda=10^{-4}$.
 \[
 J_\lambda(p,\omega)=
-\sum_{j=1}^{M}\sum_{i=0}^{N_j-2}\!\left(
+\frac{1}{12M}\sum_{j=1}^{M}\sum_{i=0}^{N_j-2}\!\left(
 \|q^{\mathrm{mod}}_{i+1,j}-q_{i+1,j}\|_2^2+
 \|\dot q^{\mathrm{mod}}_{i+1,j}-\dot q_{i+1,j}\|_2^2+
 \lambda\|d_{\omega,i,j}\|_2^2\right).
 \]
+
 \textbf{5. Алгоритм идентификации.} На заранее собранном датасете методом Adam
 совместно обновляются параметры $p$ и $\omega$.
 \[
 w_{k+1}=w_k-\eta_k\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},
-\qquad w=(p^\top,\omega^\top)^\top.
+\qquad w=(\delta^\top,\omega^\top)^\top.
 \]
-Градиент $\nabla_w J_\lambda$ вычисляется обратным распространением ошибки во времени.
+Градиент $\nabla_w J_\lambda$ вычисляется обратным распространением ошибки во времени. Выполняется 1920 обновлений по 64 отрезкам с шагами $0{,}01$ для $\delta$ и $0{,}003$ для $\omega$.
 \par\endgroup
-\newpage
 
-\subsection{\texorpdfstring{\href{https://doi.org/10.1017/dce.2024.8}{PHY + ANN с поправкой к ускорению}, \href{https://github.com/ha7ilm/roblue/tree/9dd1dcb}{репозиторий}}{PHY + ANN с поправкой к ускорению}}
+\methodheading{PHY + ANN с поправкой к ускорению}
+  {https://doi.org/10.1017/dce.2024.8}
+  {https://github.com/ha7ilm/roblue/tree/9dd1dcb}
 \begingroup
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt}
@@ -409,16 +424,25 @@ w_{k+1}=w_k-\eta_k\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},
 \setlength{\belowdisplayskip}{4pt}
 \setlength{\abovedisplayshortskip}{3pt}
 \setlength{\belowdisplayshortskip}{3pt}
+\original В модели~1 статьи по ошибке ускорений сначала оцениваются параметры механики и трения, затем обучается сеть. При $v=\dot q$ для каждого сустава
+\[
+\tau_{\rm fr}=c+\tau_c\tanh(v/v_c)+bv,\qquad
+a^{\rm mod}=a_{\rm phys}(p)+N_\omega(q,v,u),
+\]
+где $c$~--- смещение момента трения, $v_c$~--- заданный масштаб скорости.
+
+\adapted Для сравнения с п.~2.2 в механической модели оставлено только вязкое трение $\tau_{\rm fr}=bv$. Влияние сухого трения теперь оценивается в единицах ускорения, $a^{\rm mod}=a_{\rm phys}(p_{\rm in},b)+d_\omega$. Сохраняются спектральное дифференцирование и порядок обучения $p\to\omega$.
+
 \textbf{1. Исходные данные.} Для каждой из $M$ периодических траекторий синхронно
-регистрируются углы суставов $q_{i,j}$ и управляющие воздействия $u_{i,j}$ (моменты приводов).
+регистрируются углы суставов $q_{i,j}$ и управляющие воздействия $u_{i,j}$ (моменты приводов). Скачок на стыке концов записи искажает оценку ускорений.
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^{M},\qquad
 \mathcal D_j=\{u_{i,j},q_{i,j}\}_{i=0}^{N_j-1}.
 \]
-К каждой записи на равномерной сетке с шагом $\Delta t$ применяется дискретное
-преобразование Фурье $\mathcal F$. Углы и моменты
+\newpage
+К каждой записи на равномерной сетке с шагом $\Delta t$ применяется одностороннее дискретное преобразование Фурье $\mathcal F$. Углы и моменты
 \href{https://github.com/ha7ilm/roblue/blob/9dd1dcb/roblue/roblue.py\#L1239-L1258}{фильтруются в частотной области}.
-По спектру углов вычисляются угловые скорости $v$ и ускорения $a$.
+По спектру углов вычисляются скорости $v$ и ускорения $a$, $\nu_c=2\pi\cdot12$~рад/с.
 \[
 Q_k=\mathcal F(q)_k,\qquad U_k=\mathcal F(u)_k,\qquad
 \nu_k=\frac{2\pi k}{N_j\Delta t},\qquad
@@ -439,7 +463,7 @@ a&=\mathcal F^{-1}\!\left[-\nu_k^2 H_kQ_k\right].
 \textbf{2. Идентифицируемые величины.} Оцениваются базовые массо-инерционные
 параметры $p_{\mathrm{in}}$, коэффициенты вязкого трения $b$ и параметры нейросети $\omega$.
 \[
-p=(p_{\mathrm{in}}^\top,b^\top)^\top.
+p=(p_{\mathrm{in}}^\top,b^\top)^\top\in\R^{46},\qquad \omega\in\R^{5245}.
 \]
 \textbf{3. Модель системы.} К расчётным угловым ускорениям суставов прибавляется
 нейросетевая поправка $d_\omega$.
@@ -451,7 +475,10 @@ d_\omega=N_\omega(\widetilde q,v,\widetilde u),\\[2pt]
 a^{\mathrm{mod}}=a_{\mathrm{phys}}+d_\omega.
 \end{cases}
 \]
-Используется нейросеть с одним скрытым слоем и функцией активации ReLU.
+Вход $z=(\bar v,\overline{\widetilde q},\overline{\widetilde u})\in\R^{18}$ подаётся на линейную ветвь и сеть $18\to205\to6$ с активацией ReLU. Для $e=a-a_{\rm phys}(\hat p)$ по обучающим данным вычисляются $\mu_e,\sigma_e$.
+\[
+d_\omega=\mu_e+\sigma_e\odot\big[W_0 z+b_0+W_2\operatorname{ReLU}(W_1z+b_1)+b_2\big].
+\]
 При истинных значениях $p$ поправка, обусловленная сухим трением, равна
 \[
 d^*(q,\dot q)=-M^{-1}(q,p_{\mathrm{in}})\left[\tau_c\odot\tanh(100\dot q)\right].
@@ -459,7 +486,7 @@ d^*(q,\dot q)=-M^{-1}(q,p_{\mathrm{in}})\left[\tau_c\odot\tanh(100\dot q)\right]
 \textbf{4. Критерий идентификации.} Минимизируется средний квадрат нормированной
 ошибки угловых ускорений.
 \[
-J(p,\omega)=\frac{1}{\sum_{j=1}^{M}N_j}
+J(p,\omega)=\frac{1}{6\sum_{j=1}^{M}N_j}
 \sum_{j=1}^{M}\sum_{i=0}^{N_j-1}\!
 \left\|S^{-1}\!\left(a^{\mathrm{mod}}_{i,j}-a_{i,j}\right)\right\|_2^2,\qquad
 S=\operatorname{diag}(\sigma_{a,1},\ldots,\sigma_{a,6}).
@@ -473,11 +500,13 @@ S=\operatorname{diag}(\sigma_{a,1},\ldots,\sigma_{a,6}).
 \hat p=\arg\min_{p}J(p,0),\qquad
 \hat\omega=\arg\min_{\omega}J(\hat p,\omega).
 \]
+На каждом этапе выполняется 960 обновлений по 256 отсчётам. Шаг для $\delta$ равен $0{,}025$, для $\omega$~--- $0{,}003$. Градиент вычисляется по формуле ускорения без интегрирования. На втором этапе к градиенту добавляется $10^{-4}\omega$. Поскольку сеть обучается по остатку, в $d_\omega$ могут попасть и ошибки оценки механики. Для проверки прогноза состояния применяется явный метод Эйлера, как в п.~2.2.
 \par\endgroup
 \newpage
 
 
 \section{Быстрая и медленная динамика без нейросетевой поправки}
+
 
 \newenvironment{methodbody}{%
 \par\begingroup
@@ -491,23 +520,88 @@ S=\operatorname{diag}(\sigma_{a,1},\ldots,\sigma_{a,6}).
 \setlength{\jot}{3pt}
 }{\par\endgroup}
 
-\subsection{\texorpdfstring{\href{https://www.mdpi.com/2075-1702/12/6/409}{Идентификация по углам и спектрам деформаций} (адаптация)}{Идентификация по углам и спектрам деформаций (адаптация)}}
+\methodheading{Идентификация по углам и спектрам деформаций}
+  {https://www.mdpi.com/2075-1702/12/6/409}
+  {}
 \begin{methodbody}
-\textbf{1. Исходные данные (для \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{схемы манипулятора}).}
-При фиксированном первом суставе на $M$ \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=5}{траекториях} регистрируются заданные углы $q^*$, углы $q$ и скорости $\dot q$ суставов 2 и 3, токи двигателей $I_{\text{дв}}$ и продольные деформации $s$ в двух сечениях каждого гибкого звена.
+\original Для одного гибкого звена оцениваются модуль Юнга $E$, инерция привода $I_m$, коэффициенты трения $b,\tau_c$ и демпфирования $\alpha,\beta$. По импульсу момента и ускорению конца звена определяется частотная характеристика $G$. Суммируются относительные ошибки угла $\varphi$ и характеристики $G$.
+\[
+\min_{E,I_m,b,\tau_c,\alpha,\beta}(e_\varphi+e_G),\qquad
+e_y=\frac{\|y^{\rm mod}-y\|_2}{\|y\|_2}.
+\]
+
+\adapted В MERIt вместо ускорения конца звена измерены деформации $s$ двух звеньев. Поэтому при одном и том же входе $u$ сравниваются спектры $S(s)$. После калибровки методом дифференциальной эволюции минимизируется $\mathcal L(\theta)$ из п.~4. На валидации критерий принимает вид $e_q+e_S$.
+
+\textbf{1. Исходные данные.} В эксперименте на \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{манипуляторе TUDOR} первый сустав фиксирован. На $M$ \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=5}{траекториях} регистрируются заданные углы $q^*$, углы $q$ и скорости $\dot q$ суставов 2 и 3, токи двигателей $I_{\text{дв}}$ и продольные деформации $s$ в двух сечениях каждого гибкого звена.
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^{M},\quad
 \mathcal D_j=\{q^*_{i,j},u_{i,j},q_{i,j},\dot q_{i,j},s_{i,j}\}_{i=0}^{N_j-1},\quad
 s=(s_{21},s_{22},s_{31},s_{32})^\top.
 \]
 Управляющее воздействие $u_\ell=n_\ell k_{\tau,\ell}I_{\text{дв},\ell}$~--- приведённый к суставу момент двигателя. Здесь $n_\ell$~--- передаточное число, $k_{\tau,\ell}$~--- постоянная момента, $\ell=2,3$. Смещение момента принято нулевым. По $q^*$ выделяются участки с постоянным заданием.
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,semithick,font=\small]
+\definecolor{sensor}{HTML}{984314}
+\coordinate (A) at (1.3,1.66);
+\coordinate (B) at (6.6,3.98);
+\coordinate (C) at (11.98,2.50);
+\draw[fill=black!6] (.95,0) rectangle (1.65,1.66);
+\draw[thick] (.48,-.22)--(2.12,-.22);
+\foreach \x in {.58,.83,...,2.1} \draw[thin] (\x,-.22)--+(-.17,-.16);
+\draw[fill=white,thick] (.84,-.19) rectangle (1.76,.18);
+\draw[->] (1.3,.3)++(138:.54 and .13) arc[start angle=138,end angle=445,x radius=.54,y radius=.13];
+\node[anchor=west] at (1.94,.04) {$q_1=\mathrm{const}$};
+\node[anchor=west] at (1.82,.97) {жёсткое звено 1};
+\draw[dashed,black!60] (A)--+(6,0) (A)--+(26:6.8);
+\draw[dashed,black!60] (B)--+(20:2.6) (B)--+(-11:6.45);
+\draw[->] (A)++(0:1.55) arc (0:26:1.55) node[midway,right=2pt] {$q_2$};
+\draw[->] (B)++(20:1.46) arc (20:-11:1.46) node[midway,right=2pt] {$q_3$};
+\draw[methodlink,line width=2.6pt] (A) .. controls (3.13,2.55) and (4.8,3.325) .. (B);
+\draw[methodlink,line width=2.6pt] (B) .. controls (8.4,3.63) and (10.13,3.20) .. (C);
+\foreach \xx/\yy/\lab/\an/\a/\b in {1.89/1.945/21/26/1.58/2.74,4.54/3.15/22/23/4.29/3.88,7.19/3.86/31/-12/7.07/3.07,9.66/3.24/32/-16/9.51/2.44}{
+\draw[sensor,thin] (\xx,\yy)--(\a,\b) node[fill=white,inner sep=1pt] {$s_{\lab}$};
+\begin{scope}[shift={(\xx,\yy)},rotate=\an]
+\draw[draw=white,fill=sensor,line width=.35pt] (-.155,-.094) rectangle (.155,.094);
+\end{scope}}
+\foreach \p in {A,B}{\draw[fill=white,thick] (\p) circle (.21);\fill (\p) circle (.069);}
+\node[anchor=east] at (1.02,1.6) {2};
+\node[anchor=south] at (6.34,4.23) {3};
+\node[anchor=east] at (.76,.01) {1};
+\node[methodlink,rotate=24] at (4.63,2.64) {гибкое звено 2};
+\node[methodlink,rotate=-15] at (9.94,4.14) {гибкое звено 3};
+\draw[fill=black!20,thick] (11.78,2.21) rectangle (12.18,2.63);
+\draw[->] (12,2.12)--(12,1.35) node[right] {$m_{\text{г}}g$};
+\draw[<->,>=latex] (12.56,2.42)--(12.65,2.93) node[right,midway] {$w_3$};
+\draw[densely dotted] (C)--(12.56,2.42);
+\draw[black!65] (C)--+(-21:1.36);
+\draw[black!65] (C)--+(-11:1.36);
+\draw[->,>=latex] (C)++(-11:1.17) arc (-11:-21:1.17) node[below right=-1pt] {$\psi_3$};
+\node[anchor=west] at (6.2,.88) {\textcolor{sensor}{$\blacksquare$}\ \ $s_{\ell r}$~--- тензодатчики};
+\node[anchor=west] at (6.2,.31) {$\bullet$\ \ оси суставов 2 и 3};
+\end{tikzpicture}\par
+{\small TUDOR в плоскости движения. Штриховыми линиями показаны недеформированные оси.}
+\end{center}
+\href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=4}{Геометрия и массы} заданы. Координаты датчиков $\xi_{\ell r}$ отсчитываются от начала гибкой части длиной $l_\ell$.
+\begin{center}
+\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}cccccc@{}}
+\toprule
+$\ell$ & $l_\ell$, мм & $(\xi_{\ell1},\xi_{\ell2})$, мм & $n_\ell$ & $k_{\tau,\ell}$, Н$\cdot$м/А & Масса на конце, кг\\
+\midrule
+2 & 430 & $(46,260)$ & 230 & $0{,}0448$ & $m_3=0{,}5885$\\
+3 & 410 & $(45,235)$ & 246 & $0{,}0129$ & $m_{\text{г}}=0{,}200$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+Сечение обеих балок $15\times4$~мм, $\rho=7800$~кг/м$^3$, погонная масса $\mu=0{,}468$~кг/м, $g=9{,}81$~м/с$^2$. На конце звена 2 учтена масса привода сустава 3, на конце звена~3~--- груз. Величины $w_\ell$ и $\psi_\ell$ показаны на примере звена 3.
+
+\newpage
 
 \textbf{2. Идентифицируемые величины.}
 Для двух звеньев оцениваются общие изгибная жёсткость $EI$ и \href{https://eldorado.tu-dortmund.de/server/api/core/bitstreams/a3bccd85-3471-48ab-badb-21a49894e819/content\#page=58}{коэффициент демпфирования $k_d$}, для каждого привода~--- постоянные составляющие момента трения при движении в обоих направлениях.
 \[
 p=(EI,k_d,\tau_{c,2}^+,\tau_{c,2}^-,\tau_{c,3}^+,\tau_{c,3}^-)^\top\in\mathbb R^6.
 \]
-Дополнительно определяются параметры приводов $a_\ell=(J_\ell,b_\ell,c_\ell,\alpha_\ell,\Delta_\ell,v_{0,\ell})^\top$ и масштабы четырёх тензодатчиков. \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=4}{Геометрия и массы} заданы.
+Дополнительно определяются параметры приводов $a_\ell=(J_\ell,b_\ell,c_\ell,\alpha_\ell,\Delta_\ell,v_{0,\ell})^\top$ для $\ell=2,3$ и четыре коэффициента $\gamma_{\ell r}$ тензодатчиков. Всего в модели $6+12+4=22$ величины. Два вспомогательных коэффициента $\beta_\ell$ нужны только для калибровки приводов.
 
 \textbf{3. Модель системы.}
 В \href{https://eldorado.tu-dortmund.de/server/api/core/bitstreams/a3bccd85-3471-48ab-badb-21a49894e819/content\#page=45}{модели манипулятора} каждое гибкое звено представлено одним конечным элементом балки Эйлера--Бернулли.
@@ -516,9 +610,14 @@ p=(EI,k_d,\tau_{c,2}^+,\tau_{c,2}^-,\tau_{c,3}^+,\tau_{c,3}^-)^\top\in\mathbb R^
 \underbrace{z=(\eta^\top,\dot\eta^\top)^\top}_{\text{быстрые переменные}},\quad
 \eta=(\eta_2^\top,\eta_3^\top)^\top,\quad\eta_\ell=(w_\ell,\psi_\ell)^\top.
 \]
-Здесь $q=(q_2,q_3)^\top$, $w_\ell$~--- поперечный прогиб конца звена, $\psi_\ell$~--- угол поворота концевого сечения относительно недеформированной оси.
+Здесь $X=(x,z)$, $q=(q_2,q_3)^\top$, $w_\ell$~--- поперечный прогиб конца звена, $\psi_\ell$~--- угол поворота концевого сечения относительно недеформированной оси. В точке заделки прогиб и наклон равны нулю. При $r=\xi/l_\ell$ прогиб вдоль звена задаётся кубическим полиномом
+\[
+w_\ell(\xi,t)=B_\ell(\xi)\eta_\ell(t),\qquad B_\ell(\xi)=
+\big(r^2(3-2r),\ l_\ell r^2(r-1)\big).
+\]
+Один элемент оставляет две неизвестные на звено. Два датчика в разных сечениях позволяют восстановить их по кривизне. Такая дискретизация выбрана для первой изгибной моды. Точность для высших мод не проверялась.
 
-Вращение и изгиб звеньев 2 и 3 в вертикальной плоскости с грузом на конце звена 3 описываются системой
+Вращение и изгиб звеньев в вертикальной плоскости описываются системой
 \begin{equation}\label{eq:tudor-dynamics}
 \begin{cases}
 M_{qq}\ddot q^{\mathrm{mod}}+M_{q\eta}\ddot\eta+h_q=L,\\
@@ -529,9 +628,24 @@ s_{\ell r}^{\mathrm{mod}}=\gamma_{\ell r}\cdot EI\cdot y_\ell N_{\ell r}\eta_\el
 \end{equation}
 $L=(L_2,L_3)^\top$~--- моменты, передаваемые звеньям. Матрица $M$ описывает инерцию звеньев и сосредоточенных масс без приведённых инерций роторов $J_\ell$. В $h_q,h_\eta$ входят скоростные и гравитационные члены, $D_0,K_0$ заданы дискретизацией балок.
 
-$N_{\ell r}\eta_\ell$ приближает кривизну $\partial^2 w_\ell(\xi,t)/\partial\xi^2$ в сечении датчика, $y_\ell$~--- его координата относительно нейтральной оси. Множитель $\gamma_{\ell r}\cdot EI$ задаёт масштаб канала.
+Для обобщённых координат $d=(q,\eta)$ положение точки балки равно $r_\ell(\xi)=o_\ell+\mathcal R(\alpha_\ell^*)\,(\xi,w_\ell(\xi,t))^\top$, где $\mathcal R$~--- поворот в плоскости, $o_2$ фиксировано, $o_3=r_2(l_2)$, $\alpha_2^*=q_2$, $\alpha_3^*=q_2+\psi_2+q_3$. При $A_\ell=\partial r_\ell/\partial d$ и $(m_{e,2},m_{e,3})=(m_3,m_{\text{г}})$
+\[
+M=\sum_{\ell=2}^3\left(\mu\int_0^{l_\ell}\! A_\ell^\top A_\ell\,d\xi
++m_{e,\ell} A_\ell(l_\ell)^\top A_\ell(l_\ell)\right).
+\]
+Так же суммируются вклады $A_\ell^\top(\dot A_\ell\dot d+(0,g)^\top)$ в $h=(h_q,h_\eta)$. Для интегралов по длине используются четыре узла Гаусса. Блоки $K_0$ и $D_0$ получаются из кривизны и поперечной скорости соответственно.
+\[
+K_{0,\ell}=\int_0^{l_\ell}\!(B_\ell'')^\top B_\ell''\,d\xi
+=\begin{pmatrix}12/l_\ell^3&-6/l_\ell^2\\-6/l_\ell^2&4/l_\ell\end{pmatrix},\qquad
+D_{0,\ell}=\int_0^{l_\ell}\! B_\ell^\top B_\ell\,d\xi
+=\frac{l_\ell}{420}\begin{pmatrix}156&-22l_\ell\\-22l_\ell&4l_\ell^2\end{pmatrix}.
+\]
+При $N_{\ell r}=B_\ell''(\xi_{\ell r})$ произведение $N_{\ell r}\eta_\ell$ приближает кривизну $\partial^2 w_\ell(\xi,t)/\partial\xi^2$ в сечении датчика, $y_\ell$~--- его координата относительно нейтральной оси. В расчёте $y_\ell=-2$~мм. Множитель $\gamma_{\ell r}\cdot EI$ задаёт масштаб канала, деформация выражена в мкм/м.
 
-Коэффициент $b_\ell$ описывает вязкое трение, $c_\ell$ связывает момент нагрузки с моментом по току. Коэффициент $\alpha_\ell$ задаёт \href{https://people.isy.liu.se/rt/andrecb/files/Bittencourt_IROS10.pdf\#page=4}{зависимость трения от нагрузки}, $\Delta_\ell$ и $v_{0,\ell}$~--- величину и скоростной масштаб добавки к трению вблизи остановки.
+Коэффициент $b_\ell$ описывает вязкое трение, $c_\ell$ связывает момент нагрузки с моментом по току. Коэффициент $\alpha_\ell$ задаёт \href{https://www.diva-portal.org/smash/get/diva2:738580/FULLTEXT03.pdf\#page=110}{зависимость трения от нагрузки}, $\Delta_\ell$ и $v_{0,\ell}$~--- величину и скоростной масштаб добавки к трению вблизи остановки.
+\newpage
+\setlength{\parskip}{4pt}
+С учётом направления скольжения момент сухого трения задаётся включением
 \[
 F_\ell^\pm(v,L_\ell)=\tau_{c,\ell}^\pm+\alpha_\ell |L_\ell|+
 \Delta_\ell e^{-(v/v_{0,\ell})^2},\qquad
@@ -542,151 +656,289 @@ F_\ell^\pm(v,L_\ell)=\tau_{c,\ell}^\pm+\alpha_\ell |L_\ell|+
 [-F_\ell^-(0,L_\ell),F_\ell^+(0,L_\ell)],&v_\ell=0.
 \end{cases}
 \]
-В начале участка задаются измеренные $q,\dot q$, статический прогиб при этих углах и $\dot\eta=0$. Далее система~\eqref{eq:tudor-dynamics} интегрируется по моментам $u$.
+В~\eqref{eq:tudor-dynamics} вращение $x$ и изгиб $z$ связаны через $M_{q\eta}$ и $M_{\eta q}$. Обе подсистемы интегрируются совместно без редукции по теории сингулярных возмущений. В начале каждого участка из 100 отсчётов задаётся $X_0=(q_0,\dot q_0,\eta_{\text{ст}}(q_0),0)$. Прогиб оценивается по статическому равновесию при измеренном $q_0$. При движении эта оценка не учитывает начальных колебаний.
 
-\newpage
+За интервал 0,01~с при постоянном $u_i$ выполняются два подшага длиной $h=0{,}005$~с. Для $V=\dot d$ геометрия вычисляется при $d^*=d+hV/2$, скоростные члены~--- при $(d^*,V)$. Для упругости и демпфирования используется неявный метод средней точки.
+\[
+V_m=(V+V^+)/2,\qquad d^+=d+hV_m,\qquad
+d_m=(d+d^+)/2,\qquad \ddot d\simeq(V^+-V)/h.
+\]
+В силы упругости и демпфирования подставляются $\eta_m,\dot\eta_m$ из $d_m,V_m$, в вязкое трение привода~--- $v_\ell^+$. В экспоненте $F_\ell^\pm$ сохраняется скорость начала подшага. После исключения переменных изгиба для обоих приводов перебираются остановка и два направления скольжения с учётом знака $L_\ell$. При $v_\ell^+=0$ требуемый момент трения
+\[
+\tau_{\rm req}=u_\ell-c_\ell L_\ell+J_\ell v_\ell/h
+\]
+должен лежать в $[-F_\ell^-,F_\ell^+]$. Тогда сустав остаётся неподвижным даже при ненулевом моменте. Иначе выбирается ветвь скольжения, согласованная со знаком $v_\ell^+$.
+
 \textbf{4. Критерий идентификации.}
-Для каждого датчика на одних и тех же участках измеренного и расчётного сигналов вычисляется односторонний амплитудный спектр $S$ после вычитания среднего $\bar s$. Значения каждой величины $y$ со всех участков выборки объединяются в вектор $\mathbf y$.
+На совпадающих участках измеренных и расчётных траекторий вычисляются амплитудные спектры деформаций. Отсчёты всех участков объединяются в вектор $\mathbf y$.
 \[
 S(s)=|\mathcal F[s-\bar s]|,\qquad
 e_y=\frac{\|\mathbf y^{\mathrm{mod}}-\mathbf y\|_2}{\|\mathbf y\|_2},
 \qquad y\in\{q,\dot q,s,S\}.
 \]
 На обучающих траекториях минимизируется $\mathcal L$ по $p$ и трём параметрам привода сустава~3. Матрица $D$ задаёт масштабы отклонений от предварительной оценки $\tilde p$.
-\[
+\begin{equation}\label{eq:tudor-loss}
 \begin{aligned}
 \theta&=(p^\top,b_3,\Delta_3,v_{0,3})^\top\in\mathbb R^9,\\
 \mathcal L(\theta)&=1{,}5e_q+0{,}6e_S+0{,}15e_{\dot q}+0{,}2e_s+
 0{,}04\left\|D^{-1}(p-\tilde p)\right\|_2^2,\\
 D&=\operatorname{diag}(1{,}5,\ 15,\ 0{,}22,\ 0{,}22,\ 0{,}12,\ 0{,}12).
 \end{aligned}
-\]
-Из множества $\mathcal C$ обученных моделей с их коэффициентами калибровки выбирается модель с наименьшей суммой ошибок углов и спектров деформаций на валидации.
+\end{equation}
+Из моделей $\mathcal C$ со своими калибровками выбирается лучшая на валидации.
 \[
 J=e_q+e_S,\qquad
 \hat m\in\operatorname*{arg\,min}_{m\in\mathcal C}J_{\mathrm{val}}(m),\qquad
 \hat\varepsilon=\psi(\hat p,\mathcal D_{\mathrm{train}}).
 \]
+Для выбранной модели по~\eqref{eq:time-scales} вычисляется отношение характерных времён. В п.~3.1 это только характеристика модели и движения на обучающих записях. В уравнения~\eqref{eq:tudor-dynamics} и критерии $\mathcal L,J$ параметр $\varepsilon$ не входит.
+
 \textbf{5. Алгоритм идентификации.}
 
 \textit{1. Изгибные колебания.}
-При почти неподвижных суставах по $s_{21}$ определяются частота $f$ и скорость затухания $\lambda$.
-\[
+На участке с постоянным заданием и $\|\dot q\|_\infty<0{,}03$~рад/с движение суставов за время нескольких колебаний мало. По сигналу $s_{21}$ на отрезке длиной 1--2,5~с методом наименьших квадратов определяются частота $f$ и скорость затухания $\lambda$ при $1{,}2\le f\le3{,}8$~Гц и $0\le\lambda\le8$~с$^{-1}$.
+\begin{equation}\label{eq:ringdown}
+q(t)\simeq\bar q,\qquad
+\eta(t)=\eta_{\text{ст}}(\bar q)+\delta\eta(t),\qquad
 s_{21}(t)\simeq s_0+A e^{-\lambda t}\cos(2\pi f t+\varphi).
+\end{equation}
+При средних углах $\bar q$ уравнение изгиба линеаризуется относительно $\eta_{\text{ст}}(\bar q)$. Это позволяет оценить жёсткость и демпфирование до определения трения в приводах.
+
+\newpage
+Для оценки $EI,k_d$ принимаются участки с $\std(s_{21})\geq 8$~мкм/м, $R^2\geq0{,}85$ и $\lambda>0$. Для каждой пары $EI,k_d$ из первого колебательного режима получаются расчётные значения $f^{\rm mod}$ и $\lambda^{\rm mod}$.
+\[
+\det\!\left(\zeta^2 M_{\eta\eta}+\zeta k_dD_0+(EI)K_0+\partial_\eta h_\eta\right)=0,\qquad
+\zeta=-\lambda^{\rm mod}+2\pi\mathrm i f^{\rm mod}.
 \]
-Подбираются $EI$ и $k_d$, при которых частота и затухание первой моды близки к измеренным.
+Матрицы берутся при $(\bar q,\eta_{\text{ст}})$ и нулевых скоростях. Среди корней с положительной мнимой частью берётся наименьший по модулю. Минимизируется сумма $\rho(\log(a^{\rm mod}/a))$ по участкам и $a\in\{f,\lambda\}$, где $\rho(z)=\sqrt{1+(z/0{,}1)^2}-1$.
 
 \textit{2. Калибровка.}
-По статическому расчёту определяются $\gamma_{\ell r}$ и $\beta_\ell$. При скольжении момент нагрузки оценивается по первому датчику звена.
+По средним за 1~с показаниям тензодатчиков и статическому расчёту методом наименьших квадратов без свободного члена определяются четыре $\gamma_{\ell r}$ и два $\beta_\ell$. Пусть $d_{\ell r}$~--- статическая деформация из~\eqref{eq:tudor-dynamics} при $\gamma_{\ell r}=1$, $L_{\ell,\text{ст}}$~--- статический момент. Для векторов средних по участкам
+\[
+\gamma_{\ell r}=\frac{\langle\bar d_{\ell r},\bar s_{\ell r}\rangle}{\|\bar d_{\ell r}\|^2},\qquad
+\beta_\ell=\frac{\langle\bar s_{\ell1},\bar L_{\ell,\text{ст}}\rangle}{\|\bar s_{\ell1}\|^2}.
+\]
+При скольжении
 \[
 \tilde L_\ell=\beta_\ell s_{\ell1},\qquad
 u_\ell\simeq J_\ell\dot v_\ell+b_\ell v_\ell+c_\ell\tilde L_\ell+\tau_{f,\ell}.
 \]
-Из уравнения привода методом наименьших квадратов с ограничениями оцениваются параметры трения. Вместе с $EI$ и $k_d$ оценки $\tau_{c,\ell}^\pm$ образуют $\tilde p$.
+Сигналы $v_\ell,u_\ell,\tilde L_\ell$ сглаживаются гауссовым фильтром с $\sigma=3$ отсчёта, $\dot v_\ell$ вычисляется разностями. Берутся отсчёты с $|v_\ell|>0{,}08$~рад/с в окне из 11 точек. При $v_{0,3}=0{,}1$ и каждом $v_{0,2}\in\{0{,}3,0{,}4,0{,}5,0{,}6\}$ рад/с по каждому приводу методом наименьших квадратов оцениваются семь коэффициентов
+\[
+0\leq(c_\ell,J_\ell,b_\ell,\tau_{c,\ell}^+,\tau_{c,\ell}^-,\alpha_\ell,\Delta_\ell)
+\leq(4,1,2,4,4,2,2),\qquad \alpha_\ell<c_\ell,\quad J_\ell>0.
+\]
+Вместе с $EI$ и $k_d$ оценки $\tau_{c,\ell}^\pm$ образуют $\tilde p$. Если при исключении одной из обучающих записей оценка $\tau_{c,2}^+$ или $\tau_{c,2}^-$ падает до $10^{-6}$ или ниже, вариант $v_{0,2}$ отбрасывается.
 
 \textit{3. Дифференциальная эволюция.}
-Для каждого допустимого $v_{0,2}$ выбираются 64 случайных набора параметров $\theta$. Для обновления набора $a$ из трёх других строится вектор
+Совместно уточняются только девять компонент $\theta$ из~\eqref{eq:tudor-loss}. Остальные 13 величин, включая коэффициенты датчиков, фиксируются для каждого $v_{0,2}$. В прогнозе $L_\ell$ вычисляется из~\eqref{eq:tudor-dynamics}. Для 64 начальных векторов $\theta$ используется равномерное распределение в границах
+\[
+(5,0{,}01,0,0,0,0,0,0,0{,}005)\le\theta\le
+(50,256,4,4,1{,}8,1{,}8,0{,}35,1{,}6,0{,}15).
+\]
+По первым шести координатам дополнительно требуется $|p_l-\tilde p_l|\le D_{ll}\sqrt{\mathcal L(\theta_{\text{нач}})/0{,}04}$, где $\theta_{\text{нач}}$~--- вектор после калибровки. Для обновления набора $a$ из трёх других строится вектор
 \[
 m_k^{(a)}=\theta_k^{(r_1)}+0{,}5\bigl(\theta_k^{(r_2)}-\theta_k^{(r_3)}\bigr).
 \]
-Часть значений из $m_k^{(a)}$ переносится в $\theta_k^{(a)}$. Замена сохраняется при уменьшении $\mathcal L$. После 80 поколений из найденной и начальной оценок сохраняется лучшая по $\mathcal L$. Итоговая модель выбирается по минимуму $J_{\mathrm{val}}$.
+Из $m_k^{(a)}$ переносится блок смежных координат по кругу. Начало выбирается равновероятно, после каждой координаты перенос прекращается с вероятностью $0{,}2$. Недопустимые векторы отбрасываются. Замена сохраняется при уменьшении $\mathcal L$. Через 80 поколений по $\mathcal L$ выбирается лучшая из начальной и найденной оценок. Для лучшего по $J_{\rm val}$ варианта $v_{0,2}$ поиск повторяется ещё дважды. Окончательный выбор делается по $J_{\rm val}$ среди всех допустимых запусков.
 
 \textit{4. Расчёт $\hat\varepsilon$.}
 По полным обучающим траекториям определяется характерная частота движения суставов. Здесь $\bar q_j$~--- среднее $q$ на $j$-й траектории, $T_s=2\pi/\omega_s$, $T_f=2\pi/\omega_f$.
-\[
+\begin{equation}\label{eq:time-scales}
 \omega_s=\sqrt{\frac{\sum_{j,i}\|\dot q_{i,j}\|_2^2}
 {\sum_{j,i}\|q_{i,j}-\bar q_j\|_2^2}},\qquad
 \omega_f=\min_{i,j}\omega_1(q_{i,j}),\qquad
 \hat\varepsilon=\frac{T_f}{T_s}=\frac{\omega_s}{\omega_f}.
-\]
-Для нахождения $\omega_f$ в каждой конфигурации $q_{i,j}$ фиксируются суставы. Во втором уравнении системы~\eqref{eq:tudor-dynamics} инерция вычисляется при $\eta=0$, демпфирование и гравитация опускаются. Первая частота изгиба $\omega_1$ равна квадратному корню из наименьшего положительного собственного значения пары $(\widehat{EI}\,K_0,M_{\eta\eta}(q_{i,j},0))$.
+\end{equation}
+При $\hat\varepsilon\ll1$ за характерное время движения суставов $T_s$ проходит много периодов изгибных колебаний $T_f$.
+
+Для нахождения $\omega_f$ в~\eqref{eq:tudor-dynamics} фиксируется $q=q_{i,j}$. Инерция вычисляется при $\eta=0$, демпфирование и гравитация опускаются. Тогда $\omega_1^2$~--- наименьшее положительное собственное значение пары $(\widehat{EI}\,K_0,M_{\eta\eta}(q_{i,j},0))$.
+
 \end{methodbody}
+
 \newpage
 \section[Быстрая и медленная динамика с нейросетевой составляющей]{Быстрая и медленная динамика\\с нейросетевой составляющей}
 
 \begin{methodbody}
 \textbf{1. Исходные данные.}
-Методы 4.1--4.4 адаптированы к одним и тем же траекториям \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{манипулятора} из п.~3.1. Регистрируются углы и скорости суставов~2 и~3, токи двигателей и деформации звеньев.
+В пп.~4.1--4.4 используются записи \href{https://rst.etit.tu-dortmund.de/storages/rst-etit/r/Media_Forschung/Robotik/Leichtbau/Downloads/MERIt_Documentation.pdf\#page=3}{манипулятора TUDOR} из п.~3.1. По токам вычисляются моменты $u$, измеряются углы, скорости и деформации $s=(s_{21},s_{22},s_{31},s_{32})^\top$.
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^M,\qquad
 \mathcal D_j=\{u_{i,j},q_{i,j},\dot q_{i,j},s_{i,j}\}_{i=0}^{N_j-1},
 \qquad u_\ell=n_\ell k_{\tau,\ell}I_{\text{дв},\ell}.
 \]
-Здесь $u$~--- управляющее воздействие, $s=(s_{21},s_{22},s_{31},s_{32})^\top$.
+
 
 \textbf{2. Идентифицируемые величины.}
-Оцениваются параметры $\omega$ нейросети с одним скрытым слоем. Её выход задаёт поправки $Q_q$ к моментам в суставах и $Q_\eta$ к обобщённым силам изгиба.
+Оцениваются веса $\omega$ одной сети. Поправки $Q_q\in\mathbb R^2$ изменяют моменты в суставах, $Q_\eta\in\mathbb R^4$~--- обобщённые силы изгиба.
 \[
 \begin{pmatrix}Q_\eta\\Q_q\end{pmatrix}
 =D_r\,r_\omega,\qquad
 r_\omega=\tanh\!\bigl(W_2\tanh(W_1a+b_1)+b_2\bigr),\qquad
 \omega=(W_1,b_1,W_2,b_2).
 \]
-Вход $a$ формируется нормировкой $(q,\dot q,s,u)$ по обучающим записям. Диагональная матрица $D_r$ задаёт масштабы компонент поправки. Параметры модели, калибровка датчиков и $\hat\varepsilon$ из п.~3.1 фиксируются.
+Для каждого звена с $w_\ell$ сопряжена поперечная сила, с $\psi_\ell$~--- изгибающий момент. Поэтому в $Q_\eta$ чередуются силы (Н) и моменты (Н$\cdot$м), а в $Q_q$ входят два момента (Н$\cdot$м). Соответствующие масштабы заданы в СИ.
+\[
+D_r=\operatorname{diag}(0{,}55,\ 0{,}085,\ 0{,}35,\ 0{,}055,\ 0{,}40,\ 0{,}16).
+\]
+В пп.~4.1--4.4 у сети один скрытый слой. При $b=(HX,u)$ вход $a=(b-\mu_b)/\sigma_b$ нормируется по обучающим записям. Размеры слоёв и число весов с учётом смещений зависят от доступных измерений.
+\[
+\begin{array}{llrl}
+\text{MERIt}& b=(q,\dot q,s,u),&10\to24\to6,&11\cdot24+25\cdot6=414,\\
+\text{симуляция}& b=(X,u),&14\to20\to6,&15\cdot20+21\cdot6=426.
+\end{array}
+\]
+Изначально $W_2=0$, $b_2=0$. Все 22 коэффициента модели и калибровки из п.~3.1 фиксированы. В п.~4.3 дополнительно уточняются начальные состояния обучающих участков.
 
 \textbf{3. Модель системы.}
 С учётом поправок первые два уравнения системы~\eqref{eq:tudor-dynamics} принимают вид
-\[
+\begin{equation}\label{eq:tudor-corrected}
 \begin{cases}
 M_{qq}\ddot q+M_{q\eta}\ddot\eta+h_q=L+Q_q,\\
 M_{\eta q}\ddot q+M_{\eta\eta}\ddot\eta+h_\eta+k_dD_0\dot\eta+(EI)K_0\eta=Q_\eta.
 \end{cases}
-\]
-Уравнения приводов и тензодатчиков сохраняются. Один шаг интегрирования со значением поправки $r$ обозначается $F_{\hat p}(X,u,r)$, где $X=(x^\top,z^\top)^\top$, $x=(q,\dot q)$, $z=(\eta,\dot\eta)$. При прогнозе вход сети формируется по текущему состоянию модели и моментам $u_i$.
+\end{equation}
+Обе части уравнения привода делятся на $c_\ell$, поэтому на входе сети и при интегрировании используется $u_\ell/c_\ell$. Обе поправки влияют и на вращение, и на изгиб.
+
+При $X=(x,z)=(q,\dot q,\eta,\dot\eta)$ обе подсистемы интегрируются совместно по схеме п.~3.1. На обоих подшагах по 0,005~с фиксируются $u_i$ и поправка начала шага.
 \[
 X_{i+1}^{\rm mod}=F_\omega(X_i^{\rm mod},u_i),\qquad
 F_\omega(X,u)=F_{\hat p}(X,u,r_\omega(X,u)),\qquad
 y_i^{\rm mod}=HX_i^{\rm mod}.
 \]
-Матрица $H$ задаёт измеряемый выход $y=(q,\dot q,s)$. В начале участка задаются измеренные $q,\dot q$, статический прогиб и $\dot\eta=0$. Далее подаются только моменты $u_i$.
-\end{methodbody}
+В пп.~4.1--4.4 отношение времён $\hat\varepsilon$ из~\eqref{eq:time-scales} лишь характеризует движение. Оно не входит в переход $F_\omega$, критерии и обновления весов. Редукция по теории сингулярных возмущений не применяется. Разделение координат позволяет независимо задать масштабы поправок и оценить ошибки вращения по $(q,\dot q)$, а изгиба~--- по $s$.
 
-\subsection{\texorpdfstring{\href{https://proceedings.mlr.press/v283/gyorok25a.html}{Ортогональная регуляризация}, \href{https://github.com/AIMotionLab-SZTAKI/orthogonal-augmentation}{репозиторий}}{Ортогональная регуляризация}}
-\begin{methodbody}
-\textbf{4. Критерий идентификации.}
-К ошибке прогноза добавляется штраф за ту часть поправки, действие которой можно воспроизвести изменением физических параметров $p$.
+В MERIt $HX=(q,\dot q,s)$, состояние $z$ напрямую не измеряется. Начальная оценка берётся из п.~3.1. Однозначность оценки $Q_q$ и $Q_\eta$ по этим измерениям не гарантируется.
+
+В симуляции для пп.~4.1--4.5 доступно зашумлённое состояние $\tilde X$. Тогда $H=I$ и начальная оценка равна $\tilde X_0$. При свободном прогнозе на 99 шагов далее подаются только $u_i$. Вход сети вычисляется по расчётному состоянию.
+
+Для производных и штрафов компоненты состояния в порядке $(\eta,q,\dot\eta,\dot q)$ делятся на соответствующие масштабы в СИ
 \[
-J_{\rm tr}=\frac{1}{N}\sum_{j,i}\|y_{i,j}^{\rm mod}-y_{i,j}\|_W^2,\qquad
-J(\omega)=J_{\rm tr}+\lambda\|U^\top\Delta_\omega\|_2^2.
+s_X=(0{,}01,0{,}03,0{,}01,0{,}03,\ 0{,}1,0{,}1,\ 0{,}2,0{,}6,0{,}2,0{,}6,\ 0{,}4,0{,}4).
 \]
-Здесь $N$~--- число отсчётов, $W$~--- матрица весов. На состояниях модели без поправок в вектор $\Delta_\omega$ и матрицу $A$ по вертикали объединяются блоки
-\[
-\Delta_{\omega,i}=F_\omega(X_i,u_i)-F_{\hat p}(X_i,u_i,0),\qquad
-A_i=\left.\frac{\partial F_p(X_i,u_i,0)}{\partial p}\right|_{p=\hat p}.
-\]
-\textbf{5. Алгоритм идентификации.}
-По разложению $A=U\Sigma V^\top$ строится ортонормированный базис пространства столбцов $A$. На офлайн-датасете параметры сети обновляются методом Adam по градиенту $g_k=\nabla_\omega J(\omega_k)$
-\[
-\omega_{k+1}=\omega_k-\eta_A\frac{\hat m_k}{\sqrt{\hat v_k}+\varepsilon_A},
-\]
-где $\hat m_k,\hat v_k$~--- скорректированные оценки первого и второго моментов градиента.
+
 \end{methodbody}
 \newpage
-\subsection{\texorpdfstring{\href{https://arxiv.org/abs/2511.06609}{WP-NODE с интегральной невязкой}}{WP-NODE с интегральной невязкой}}
+
+\methodheading{Ортогональная регуляризация}
+  {https://proceedings.mlr.press/v283/gyorok25a.html}
+  {https://github.com/AIMotionLab-SZTAKI/orthogonal-augmentation}
 \begin{methodbody}
+\setlength{\parskip}{4pt}
+\original Совместно оцениваются $p$ и веса сети $\omega$. Проектор $\Pi$ выделяет часть поправки, воспроизводимую изменением физических параметров $p$.
+\[
+X^+=F_p(X,u)+g_\omega(X,u),\qquad
+\min_{p,\omega}\bigl(J_{\rm tr}(p,\omega)+\lambda\|\Pi g_\omega\|_2^2\bigr).
+\]
+
+\adapted Для сравнения сетей фиксируется $p=\hat p$ из п.~3.1. Сеть меняет силы, поэтому штрафуется проекция вызванного ими изменения шага $\Delta_\omega$. Оптимизируется только $\omega$.
+
 \textbf{4. Критерий идентификации.}
-К ошибке прогноза $J_{\rm tr}$ из п.~4.1 добавляется штраф за невязку уравнений движения на коротких интервалах. В непрерывном времени при $\dot X=f_\omega(X,u)$ и $\phi(a)=\phi(b)=0$ ($\phi$~--- вспомогательная весовая функция) интегрирование по частям даёт
+К ошибке прогноза добавляется штраф за проекцию. В пп.~4.1--4.4 используется одна нормировка ошибок. Пусть $\sigma_g$~--- RMSE модели без поправки на обучении для группы $g$ из $d_g$ каналов. В MERIt это $q,\dot q,s$ с $d_g=2,2,4$. Тогда $W_g=I_{d_g}/(d_g\sigma_g^2)$. В симуляции ошибка каждой компоненты состояния делится на удвоенную RMSE этой компоненты без сети. В обоих случаях $\|v\|_W^2=v^\top Wv$.
+\[
+J_{\rm tr}=\frac{1}{3N}\sum_{j,i}\|y_{i,j}^{\rm mod}-y_{i,j}\|_W^2,\qquad
+J(\omega)=J_{\rm tr}+\lambda\|U^\top\Delta_\omega\|_2^2.
+\]
+Здесь $N$~--- число отсчётов, $W$~--- матрица весов. По состояниям модели без сети формируются блоки изменения шага $\Delta_\omega$ и чувствительности $A$ к относительным изменениям шести параметров $p$ из п.~3.1.
+\[
+\Delta_{\omega,i}=F_\omega(X_i,u_i)-F_{\hat p}(X_i,u_i,0),\qquad
+A_i=\left.\frac{\partial F_p(X_i,u_i,0)}{\partial p}\right|_{p=\hat p}\!\operatorname{diag}(\hat p).
+\]
+В MERIt изгиб $z$ рассчитывается по модели. Один столбец $A$ описывает влияние параметра сразу на $x$ и $z$, поэтому проекция вычисляется для полного шага.
+
+\textbf{5. Алгоритм идентификации.}
+На 4096 случайных переходах модели без сети столбец $A$ вычисляется центральной разностью при относительном изменении одного параметра на $\pm10^{-4}$. По сокращённому разложению $A=U\Sigma V^\top$ фиксируется проектор $\Pi=UU^\top$. Штраф нормируется на чувствительность перехода к поправке.
+\[
+\lambda=\frac{\lambda_p}{\sum_i\|\partial_r F_{\hat p}(X_i,u_i,0)\|_F^2},\qquad \lambda_p\in\{1,\ 0{,}1\}.
+\]
+Градиент по весам вычисляется обратным распространением через последовательность переходов. Для механической части в пп.~4.1--4.5 используются прямые разности по нормированным состояниям и поправкам с шагом $2\cdot10^{-6}$. Производные сети вычисляются по цепному правилу.
+
+В пп.~4.1--4.4 основной этап обучения методом Adam длится 12 эпох, норма градиента сети ограничена единицей. В пп.~4.1--4.3 используются пакеты по 80 участков и шаг $0{,}004$. Для каждой настройки после эпохи проверяется свободный прогноз. Настройка и веса выбираются по минимуму
+\[
+J_{\rm val}=\frac13\sum_{g\in\{q,\dot q,s\}}
+\left(\frac{\mathrm{RMSE}_{\rm val}(g)}{\mathrm{RMSE}^{\,3.1}_{\rm train}(g)}\right)^2.
+\]
+В симуляции для $J_{\rm val}$ деформации вычисляются по уравнению наблюдения~\eqref{eq:tudor-dynamics}. Штраф ограничивает совпадение с изменениями механики только в окрестности $\hat p$ и на выбранных переходах.
+\end{methodbody}
+
+\newpage
+\methodheading{WP-NODE с интегральной невязкой}
+  {https://arxiv.org/abs/2511.06609}
+  {}
+\begin{methodbody}
+\original Сеть аппроксимирует правую часть $\dot X=f_\omega(X,u)$. Минимизируется сумма ошибки короткого прогноза и штрафа за интегральную невязку. При $\phi(a)=\phi(b)=0$ ($\phi$~--- вспомогательная весовая функция) производная измеренного состояния не требуется.
 \[
 \int_a^b \phi(t)\bigl(\dot X-f_\omega(X,u)\bigr)\,dt
 =-\int_a^b\bigl(\dot\phi(t)X+\phi(t)f_\omega(X,u)\bigr)\,dt.
 \]
-Для дискретной модели на каждом интервале $I$ суммируются невязки переходов между соседними оценками состояния $\tilde X_i$.
+
+\adapted Для дискретной модели TUDOR обучается только поправка к силам. Сохраняется сочетание ошибки прогноза и штрафа. Вместо интеграла берётся взвешенная сумма невязок перехода. В MERIt изгиб восстанавливается по деформациям.
+\[
+\dot X=f_\omega(X,u)\quad\longrightarrow\quad
+X_{i+1}=F_{\hat p}(X_i,u_i,r_\omega(X_i,u_i)).
+\]
+\textbf{4. Критерий идентификации.}
+К ошибке прогноза $J_{\rm tr}$ из п.~4.1 добавляется штраф за суммарную невязку $R_I$ на каждом интервале $I$.
 \[
 R_I(\omega)=\sum_{i\in I}\phi_{I,i}
 \bigl(\tilde X_{i+1}-F_\omega(\tilde X_i,u_i)\bigr),\qquad
 J(\omega)=J_{\rm tr}+\frac{\lambda}{|\mathcal I|}
 \sum_{I\in\mathcal I}\|R_I(\omega)\|_{W_r}^2.
 \]
-Здесь $\mathcal I$~--- множество интервалов, $W_r$ задаёт нормировку по невязкам модели без поправок. Веса $\phi_{I,i}$ пропорциональны $(1-\xi_i^2)^2$, где $\xi_i$ образуют равномерную сетку на $[-1,1]$, а сумма весов равна единице.
+Здесь $\mathcal I$~--- множество интервалов, $W_r$ задаёт нормировку по невязкам модели без поправок. На 13 переходах вес ошибки максимален в середине интервала и равен нулю на концах.
+\[
+\xi_k=-1+\frac{2k}{12},\qquad
+\phi_{I,i_0+k}=\frac{(1-\xi_k^2)^2}{\sum_{m=0}^{12}(1-\xi_m^2)^2},
+\qquad k=0,\ldots,12,
+\]
+где $i_0$~--- начало интервала. Соседние интервалы сдвинуты на четыре отсчёта.
+
+В сумме отдельно нормируются компоненты вращения и изгиба. Если $\sigma_k$~--- среднеквадратичное значение $R_{I,k}$ без сети по обучающим интервалам, то
+\[
+(W_r)_{kk}=\frac{1}{12\max(\sigma_k,10^{-6})^2},\qquad \lambda\in\{0{,}3,\ 1\}.
+\]
 
 \textbf{5. Алгоритм идентификации.}
-На обучающих траекториях деформации фильтруются. По двум датчикам каждого звена из уравнений наблюдения~\eqref{eq:tudor-dynamics} восстанавливаются $w_\ell,\psi_\ell$. Скорости изгиба оцениваются конечными разностями. По полученным $\tilde X_i$ вычисляется $R_I$, а по свободному прогнозу~--- $J_{\rm tr}$. Веса сети обновляются методом Adam.
+К деформациям каждой обучающей записи MERIt применяется фильтр Баттерворта 8-го порядка с частотой среза 15~Гц в обоих направлениях. Две строки уравнения наблюдения~\eqref{eq:tudor-dynamics} для звена $\ell$ образуют матрицу $H_\ell$.
+\[
+H_\ell=EI\,y_\ell
+\begin{pmatrix}
+\gamma_{\ell1}N_{\ell1}\\
+\gamma_{\ell2}N_{\ell2}
+\end{pmatrix},\qquad
+\tilde\eta_{\ell,i}=H_\ell^{-1}
+\begin{pmatrix}\tilde s_{\ell1,i}\\ \tilde s_{\ell2,i}\end{pmatrix},\qquad
+\dot{\tilde\eta}_{\ell,i}\simeq
+\frac{\tilde\eta_{\ell,i+1}-\tilde\eta_{\ell,i-1}}{2\Delta t}.
+\]
+В $R_I$ измеренное $x_i$ дополняется восстановленным $\tilde z_i=(\tilde\eta_i,\dot{\tilde\eta}_i)$. Для этого нужны два независимых канала на звено, $\det H_\ell\ne0$. Сглаживание перед дифференцированием уменьшает влияние шума, но ослабляет высокие частоты. В симуляции $\tilde X_i$ берётся из записи.
+
+По свободному прогнозу вычисляется $J_{\rm tr}$. При дифференцировании $R_I$ восстановленное состояние фиксировано, градиент проходит через один шаг модели в каждом слагаемом. Веса обновляются и выбираются, как в п.~4.1.
 \end{methodbody}
 
-\subsection{\texorpdfstring{\href{https://lirias.kuleuven.be/retrieve/667e5605-b342-4221-9d5f-385c2be1f547}{GRS с восстановлением скрытых состояний}}{GRS с восстановлением скрытых состояний}}
+\newpage
+\methodheading{GRS с восстановлением скрытых состояний}
+  {https://lirias.kuleuven.be/retrieve/667e5605-b342-4221-9d5f-385c2be1f547}
+  {}
 \begin{methodbody}
+\setlength{\parskip}{4pt}
+\original Гибкий стержень представлен цепью твёрдых тел с упругими сочленениями. После оценки линейной модели восстанавливаются состояния $x_i$ и поправки $\varphi_i$ к динамике скоростей.
+\[
+x_{i+1}=Ax_i+B_u u_i+B_\varphi\varphi_i,\qquad
+(x_i,u_i)\longmapsto\varphi_i.
+\]
+По восстановленным парам обучается сеть. На последнем этапе совместно уточняются параметры линейной модели и веса сети.
+
+\adapted Для TUDOR используются модель из п.~3.1 и поправки к обобщённым силам. Сохраняются штраф за изменение поправки и обучение по восстановленным парам.
+\[
+X_{i+1}=F_{\hat p}(X_i,u_i,r_i),\qquad
+(\hat X_i,u_i)\longmapsto\hat r_i,\qquad
+\begin{pmatrix}Q_{\eta,i}\\ Q_{q,i}\end{pmatrix}=D_r r_i.
+\]
+В MERIt вместе с сетью уточняются начальные состояния участков при заданной механике.
+
 \textbf{4. Критерий идентификации.}
-Сначала на перекрывающихся участках оцениваются состояния $X_i$ и значения поправки $r_i$ в каждый момент времени. Штрафуются ошибка измеряемого выхода, величина поправки и её изменение.
+По измерениям $y_i$ на перекрывающихся участках сначала оцениваются состояния $X_i$ и поправки $r_i$ без нейросети.
 \[
 \begin{aligned}
 \min_{X,r}\quad
@@ -696,33 +948,51 @@ J(\omega)=J_{\rm tr}+\frac{\lambda}{|\mathcal I|}
 &X_{i+1}=F_{\hat p}(X_i,u_i,r_i).
 \end{aligned}
 \]
-Здесь $\bar X_0$~--- начальная оценка состояния, $n$~--- число переходов на участке.
+Здесь $\bar X_0$~--- начальная оценка, $n$~--- число переходов. Штрафы с $R$ и $R_\Delta$ ограничивают величину и изменение поправки.
+
+В нормированных координатах для $(\eta,q,\dot\eta,\dot q)$ задаются
+\[
+P=\operatorname{diag}(0{,}1 I_4,I_2,0{,}15 I_4,I_2),\qquad
+R=0{,}12I_6,\qquad R_\Delta=0{,}45I_6.
+\]
+В MERIt меньшие веса для $z_0$ позволяют уточнять изгиб при малом отклонении $x_0$ от измерений. Разделение ошибки между $X_0$ и $r$ зависит от этих весов.
 
 \textbf{5. Алгоритм идентификации.}
-Для восстановления $\hat X_i,\hat r_i$ уравнения движения последовательно линеаризуются. Для устойчивости расчёта при остановке сустава допускается малая невязка перехода. По полученным парам методом AdamW обучается сеть
+В каждом участке из 100 отсчётов выделяются окна по 25 отсчётов со сдвигом 15. При $r_i=0$ из $\bar X_0$ рассчитывается траектория. Трижды линеаризуется переход, затем для квадратичного критерия решается система на приращения $\Delta X,\Delta r$.
+\[
+X_{i+1}+\Delta X_{i+1}\simeq F_i+
+\partial_XF_i\,\Delta X_i+\partial_r F_i\,\Delta r_i,\qquad F_i=F_{\hat p}(X_i,u_i,r_i).
+\]
+При остановке сустава для устойчивости допускается невязка этого равенства с весом $10^7 I$. Величины $X,r$ обновляются с шагом $\min(0{,}8,1{,}5/\|\Delta r\|_\infty)$. На окно приходится $25\cdot12$ компонент состояния и $24\cdot6$ значений поправки.
+
+По парам обучается сеть (12 эпох AdamW, по 2048 пар, шаг $0{,}004$, коэффициент убывания весов $0{,}01$).
 \[
 \omega_0=\arg\min_\omega\sum_{j,i}
 \|r_\omega(\hat X_{i,j},u_{i,j})-\hat r_{i,j}\|_2^2.
 \]
-Затем методом Adam совместно уточняются веса сети и начальные состояния обучающих участков. Отклонение от восстановленных начальных состояний ограничивается штрафом
+Затем в течение 12 эпох Adam вместе с сетью уточняются 12 начальных координат каждого из $M$ участков. Штраф ограничивает отклонение от оценки из первого окна.
 \[
 (\hat\omega,\hat X_0^{\,*})=\arg\min_{\omega,X_0}
 \left(J_{\rm tr}(\omega,X_0)+
-\lambda_0\sum_j\|X_{0,j}-\hat X_{0,j}\|_2^2\right).
+\frac{\lambda_0}{12M}\sum_{j=1}^M\|X_{0,j}-\hat X_{0,j}\|_2^2\right).
 \]
-На новом участке начальное состояние задаётся так же, как в остальных методах группы.
+Для $\lambda_0\in\{0{,}1,1\}$ по $J_{\rm val}$ сравниваются эпохи 1, 4, 8, 12 первого этапа и все эпохи второго. На тесте используется общая начальная оценка из п.~3.
 \end{methodbody}
 \newpage
-\subsection{\texorpdfstring{\href{https://arxiv.org/abs/2610.16559}{PEM--MHE с оценкой состояния на окне}, \href{https://github.com/YiboFrankZhou/Scalable-PEM-MHE}{репозиторий}}{PEM--MHE с оценкой состояния на окне}}
+\methodheading{PEM--MHE с оценкой состояния на окне}
+  {https://arxiv.org/abs/2610.16559}
+  {https://github.com/YiboFrankZhou/Scalable-PEM-MHE}
 \begin{methodbody}
-\textbf{4. Критерий идентификации.}
-По предыдущим измерениям восстанавливается состояние системы. Веса сети оцениваются по ошибке прогноза следующего измерения. Каждое обучающее окно содержит $n$ переходов.
+\setlength{\parskip}{4pt}
+\original По предыдущим измерениям на окне восстанавливается состояние. Параметры модели $\vartheta$ оцениваются по ошибке прогноза следующего измерения.
 \[
-\underbrace{y_0,\ldots,y_{n-1}}_{\text{оценка состояния}},
-\qquad \underbrace{u_0,\ldots,u_{n-1}}_{\text{управляющие воздействия}},
-\qquad \underbrace{y_n}_{\text{проверка прогноза}}.
+\hat X_{n-1}(\vartheta)=\operatorname{MHE}_\vartheta(y_{0:n-1},u_{0:n-2}),\qquad
+\min_\vartheta\sum_{\text{окна}}\|HF_\vartheta(\hat X_{n-1}(\vartheta),u_{n-1})-y_n\|_W^2.
 \]
-При заданных весах $\omega$ оценивается последовательность состояний $\mathcal X=(X_0,\ldots,X_{n-1})$.
+
+\adapted Сохраняется вложенная оптимизация. При $p=\hat p$ из п.~3.1 оцениваются только веса $\vartheta=\omega$ поправки $r_\omega$ в модели TUDOR. Для ограничения затрат на каждом окне выполняются три шага Гаусса--Ньютона.
+
+\textbf{4. Критерий идентификации.} При заданных $\omega$ по $y_0,\ldots,y_{n-1}$ и $u_0,\ldots,u_{n-2}$ оценивается последовательность состояний $\mathcal X=(X_0,\ldots,X_{n-1})$.
 \[
 \begin{aligned}
 \mathcal L(\mathcal X,\omega)
@@ -732,27 +1002,25 @@ J(\omega)=J_{\rm tr}+\frac{\lambda}{|\mathcal I|}
 \hat{\mathcal X}(\omega)={}&\arg\min_{\mathcal X}\mathcal L(\mathcal X,\omega).
 \end{aligned}
 \]
-Начальная оценка $\bar X_0$ строится по первому отсчёту. Матрицы $P,R,Q$ задают веса отклонений от начальной оценки, измерений и модели движения соответственно.
+По пакету окон $\mathcal B$ минимизируется $J(\omega)=|\mathcal B|^{-1}\sum_{j\in\mathcal B}J_j(\omega)$ из шага~3.
 
-Из последнего восстановленного состояния вычисляется прогноз на один шаг. По всем обучающим окнам $\mathcal B$ минимизируется ошибка
+Для порядка $(\eta,q,\dot\eta,\dot q)$ положим $D(a,b,c,d)=\operatorname{diag}(aI_4,bI_2,cI_4,dI_2)$. Тогда
 \[
-\hat y_{n,j}(\omega)=H F_\omega(\hat X_{n-1,j}(\omega),u_{n-1,j}),
-\qquad
-J(\omega)=\frac{1}{|\mathcal B|}\sum_{j\in\mathcal B}
-\|\hat y_{n,j}(\omega)-y_{n,j}\|_W^2.
+P=D(0{,}3,0{,}04,0{,}7,0{,}08)^{-2},\quad
+Q=D(0{,}01,0{,}007,0{,}08,0{,}055)^{-2},\quad R=16W.
 \]
 
 \textbf{5. Алгоритм идентификации.}
 
 \textit{1. Начальная траектория.}
-При заданных весах $\omega$ из первого измерения и статического прогиба строится начальное состояние. По $u_i$ рассчитывается траектория.
+В MERIt используются первый отсчёт и статический прогиб.
 \[
 X_0^{(0)}=\bar X_0=(q_0,\dot q_0,\eta_{\text{ст}}(q_0),0),\qquad
 X_{i+1}^{(0)}=F_\omega(X_i^{(0)},u_i),\quad i=0,\ldots,n-2.
 \]
 
 \textit{2. Уточнение состояний.}
-В один вектор объединяются невязки начального состояния, измерений и уравнений движения.
+Невязки объединяются в вектор.
 \[
 b(\mathcal X,\omega)=
 \begin{pmatrix}
@@ -772,11 +1040,13 @@ A_t&=\frac{\partial b}{\partial\mathcal X}(\mathcal X^{(t)},\omega),\\
 \end{aligned}
 \]
 
+В MERIt по истории $s$ уточняется $z_{n-1}$ без измерений $\dot\eta$. При слабых колебаниях результат зависит от $\bar X_0$.
+
 \textit{3. Прогноз на один шаг.}
-Последнее измерение $y_{n,j}$ используется только для оценки ошибки прогноза на окне $j$.
+Последнее измерение $y_{n,j}$ отложено для проверки.
 \[
 \hat y_{n,j}=H F_\omega(X_{n-1,j}^{(3)},u_{n-1,j}),\qquad
-J_j=\|\hat y_{n,j}-y_{n,j}\|_W^2.
+J_j=\tfrac13\|\hat y_{n,j}-y_{n,j}\|_W^2.
 \]
 
 \textit{4. Обновление весов.}
@@ -787,53 +1057,69 @@ A=\frac{\partial b}{\partial\mathcal X},\quad B=\frac{\partial b}{\partial\omega
 g_j=\underbrace{\partial_\omega J_j}_{\text{прямой вклад}}
 -\underbrace{B^\top A\lambda_j}_{\text{через состояния}}.
 \]
-По среднему градиенту на пакете окон веса обновляются методом Adam. На тесте веса фиксируются, состояние внутри участка по измерениям не уточняется.
+Для окон со сдвигом $n$ сравниваются $(n,\eta_{\rm Adam},|\mathcal B|)=(9,0{,}004,240)$ и $(33,0{,}001,80)$. Обучение и выбор весов описаны в п.~4.1. На тесте прогноз свободный.
 \end{methodbody}
 \newpage
-\subsection{\texorpdfstring{\href{https://doi.org/10.1109/TNNLS.2015.2508738}{RHONN с эллипсоидным обновлением весов}}{RHONN с эллипсоидным обновлением весов}}
+\methodheading{RHONN с эллипсоидным обновлением весов}
+  {https://pubmed.ncbi.nlm.nih.gov/26742148/}
+  {}
 \begin{methodbody}
+\original Для медленного состояния $x$ и быстрого $z$ раздельно оцениваются неизвестные члены правых частей. Веса обновляются эллипсоидным методом. При заданных устойчивых матрицах $A,B$ и признаках $\phi_x,\phi_z$ сети имеют вид
+\begin{equation}\label{eq:rhonn-original}
+\dot{\hat x}=A\hat x+W_x\phi_x(x,z,u),\qquad
+\varepsilon\dot{\hat z}=\varepsilon B\hat z+W_z\phi_z(x,z,u).
+\end{equation}
+
+\adapted В симуляции TUDOR механика известна. По ошибке скоростей за шаг оценивается поправка $r_\theta=W\phi$ к обобщённым силам. Силы влияют на обе подсистемы, поэтому эллипсоид строится для всех весов совместно.
+
 \textbf{1. Исходные данные.}
-Для каждого участка известны управляющие воздействия $u_i$. В симуляции к углам и скоростям суставов, координатам изгиба и их скоростям добавляется шум измерений.
+В симуляции известны моменты $u_i$ и зашумлённые состояния $\widetilde X_i=X_i+\xi_i$. К каждой координате добавлен независимый гауссов шум $\xi_{i,k}\sim\mathcal N(0,\sigma_k^2)$, $\sigma_k=0{,}005\,\std_{\rm train}(X_k)$. Методу нужны все компоненты $X$. В MERIt скорости изгиба напрямую не измеряются, поэтому используются только симуляционные записи.
 \[
 \mathcal D=\{\mathcal D_j\}_{j=1}^M,\qquad
 \mathcal D_j=\{(\widetilde X_{i,j},u_{i,j},\widetilde X_{i+1,j})\}_{i=0}^{N_j-2},\qquad
 X=(q,\dot q,\eta,\dot\eta).
 \]
 \textbf{2. Идентифицируемые величины.}
-В исходном методе оцениваются правые части медленной и быстрой подсистем. В адаптации к системе~\eqref{eq:tudor-dynamics} сохраняется известная механика и оцениваются веса $W$ поправок к силам изгиба и суставным моментам. Параметры $\hat p$ и $\hat\varepsilon$ фиксируются по п.~3.1.
+Оцениваются 426 весов $W$. Механика и $\hat\varepsilon=0{,}04884$ из п.~3.1 фиксированы. Шесть поправок к силам и моментам масштабируются той же матрицей $D_r$, что в пп.~4.1--4.4.
 \[
 \begin{pmatrix}Q_\eta\\ Q_q\end{pmatrix}
 =D_r\,r_\theta(X,u),\qquad r_\theta(X,u)=W\phi(X,u),\qquad
 \theta=\operatorname{vec}(W^\top).
 \]
-Для нормированных состояния $\bar X$ и управления $\bar u$ используются признаки
+Для 12 координат состояния и двух входов по обучающей выборке вычисляются $\bar X=(X-\mu_X)/\sigma_X$ и $\bar u=u/\rms(u)$ покомпонентно. Из них формируется 71 признак.
 \[
 a=\tanh(\bar X),\quad c=(1,a^\top)^\top,\quad
 \phi=\frac{1}{\sqrt{71}}\begin{pmatrix}c\\ a\odot a\\ (a_l a_m)_{(l,m)\in\mathcal P}\\ \bar u\otimes c\end{pmatrix},
 \qquad W\in\mathbb R^{6\times71}.
 \]
-В начале запуска выбираются 20 пар различных координат $\mathcal P$. Символ $\otimes$ обозначает произведение Кронекера.
+Здесь $\mathcal P$~--- 20 случайных пар разных координат без повторений, фиксированных на весь запуск, $\otimes$~--- произведение Кронекера.
 
 \textbf{3. Модель системы.}
-Используется шаг интегрирования из п.~4.1 с поправкой $r_\theta$. Для обучения выделяются нормированные скорости $v=(\dot\eta,\dot q)$ и вводится обозначение
+По шагу модели с поправкой $r$ вычисляются скорости. Здесь они нормированы последними шестью компонентами $s_X$ из общей модели группы 4.
 \[
-V_i(r)=v\!\left(F_{\hat p}(\widetilde X_i,u_i,r)\right),\qquad
-D_\varepsilon=\operatorname{diag}(\hat\varepsilon I_4,I_2).
+v=(\underbrace{\dot\eta}_{\text{быстрый изгиб}},\underbrace{\dot q}_{\text{медленное вращение}}),\qquad
+V_i(r)=v\!\left(F_{\hat p}(\widetilde X_i,u_i,r)\right).
 \]
+В исходной сингулярно возмущённой системе~\eqref{eq:rhonn-original} малый параметр стоит при производной $\hat z$. При переходе к~\eqref{eq:tudor-corrected} вращение и изгиб интегрируются совместно по схеме п.~3.1, без редукции по теории сингулярных возмущений. Шаг интегрирования от $\hat\varepsilon$ не зависит.
+
 \textbf{4. Критерий идентификации.}
-По разности измеренных скоростей и прогноза без поправки оценивается недостающая часть ускорения. Влияние поправки на шаг модели линеаризуется при $r=0$.
-\[
+Ошибка прогноза скоростей делится на $\Delta t$. Влияние поправки на скорости линеаризуется при $r=0$.
+
+При обучении четыре компоненты невязки изгиба и соответствующие строки матрицы чувствительности умножаются на $\hat\varepsilon$.
+\begin{equation}\label{eq:rhonn-scale}
+D_\varepsilon=\operatorname{diag}(\hat\varepsilon I_4,I_2),\qquad
 b_i=D_\varepsilon\,\frac{\tilde v_{i+1}-V_i(0)}{\Delta t},\qquad
 G_i=\frac{D_\varepsilon}{\Delta t}\left.\frac{\partial V_i}{\partial r}\right|_{r=0}.
-\]
-Для каждой компоненты $k$ вычисляется ошибка $e_{ik}$. Порог $\delta$ задаёт допустимую величину ошибки. 
+\end{equation}
+Для каждой компоненты $k$ вычисляется ошибка $e_{ik}$. Порог $\delta$ задаёт допустимую величину ошибки.
 \[
 h_{ik}^{\top}=(G_i)_{k,:}\otimes\phi(\widetilde X_i,u_i)^\top,\qquad
 e_{ik}=b_{ik}-h_{ik}^{\top}\theta.
 \]
 
+\newpage
 \textbf{5. Алгоритм идентификации.}
-Отсчёты обрабатываются последовательно. Используется \href{https://spectrum.library.concordia.ca/id/eprint/982124/1/Zheng_PhD_S2017.pdf\#page=87}{закон обновления весов (4.66)--(4.72)}. Поскольку силы влияют на скорости совместно, для всех весов задаётся один эллипсоид с матрицей формы $P$. Изначально $\theta=0$, $P=P_0\succ0$. Для $h=h_{ik}$ вычисляются
+Последовательно применяется \href{https://spectrum.library.concordia.ca/id/eprint/982124/1/Zheng_PhD_S2017.pdf\#page=81}{закон обновления (4.66)--(4.72)}. Изначально $\theta=0$, матрица формы эллипсоида $P_0=4I_{426}$. Для $h=h_{ik}$ вычисляются
 \[
 a=h^\top Ph,\qquad \mu=\frac{\lambda\delta^2}{1+a},\qquad 0<\lambda\delta^2<1.
 \]
@@ -844,6 +1130,66 @@ a=h^\top Ph,\qquad \mu=\frac{\lambda\delta^2}{1+a},\qquad 0<\lambda\delta^2<1.
 \displaystyle P^+=P-\Delta t\,\frac{\mu\,Phh^\top P}{(1-\mu)\delta^2+\mu a}.
 \end{cases}
 \]
-В остальных случаях $\theta$ и $P$ сохраняются. При свободном прогнозе веса фиксируются и система интегрируется с полной нелинейной моделью перехода.
+В остальных случаях $\theta$ и $P$ сохраняются.
+
+Чтобы сравнить пороги для двух движений, обозначим индексом $(0)$ величины до масштабирования~\eqref{eq:rhonn-scale} при тех же $\theta,P$. Для изгиба
+\[
+h_{ik}=\hat\varepsilon h_{ik}^{(0)},\qquad e_{ik}=\hat\varepsilon e_{ik}^{(0)},\qquad a=\hat\varepsilon^2 a^{(0)}.
+\]
+В исходных величинах условия обновления имеют вид
+\[
+\begin{array}{lll}
+\text{изгиб }(k=1,\ldots,4) & |e_{ik}^{(0)}|>\delta/\hat\varepsilon, & a^{(0)}>\delta^2/\hat\varepsilon^2,\\[3pt]
+\text{вращение }(k=5,6) & |e_{ik}^{(0)}|>\delta, & a^{(0)}>\delta^2.
+\end{array}
+\]
+При $\hat\varepsilon<1$ оба порога для изгиба выше. Это снижает чувствительность обновления весов к малым ошибкам скоростей изгиба, усиленным делением на $\Delta t$.
+
+При $\delta=0{,}02$ для каждого $\lambda\in\{4,12\}$ выполняется один проход по обучающим переходам. Строки обрабатываются последовательно от $k=1$ до $6$. По $J_{\rm val}$ из п.~4.1 выбирается один из двух наборов весов. При свободном прогнозе веса фиксируются и используется полная нелинейная модель перехода. Линеаризация при $r=0$ ограничивает точность оценки больших поправок.
+
+\end{methodbody}
+\newpage
+\section*{Сравнение методов идентификации}
+\begin{methodbody}
+Для каждой адаптации указаны данные, необходимые для обучения. В скобках указано число параметров механики, управления и калибровки. В столбце сети указано число обучаемых коэффициентов.
+
+\begingroup
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.13}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{2.56cm}L{1.96cm}L{2.43cm}L{2.07cm}L{2.54cm}L{3.32cm}@{}}
+\toprule
+Метод & Вход и измерения & Что оценивается & Сеть & Учёт двух масштабов & Ограничение\\
+\midrule
+1.1 TrajID-\newline Param & $q^*,\dot q^*$\newline $q,\dot q$ & $K_p,K_d$ (12) & --- & --- & Нужны разные профили ошибок угла и скорости\\
+\addlinespace[5pt]
+1.2 DIDIM & $q^*,\dot q^*$\newline $\tau$ & $p_{\rm in},\tau_c,b$ (52) & --- & --- & Известный регулятор, полный ранг $W_k$\\
+\addlinespace[5pt]
+1.3 SIMPLER & $q^*,\dot q^*$\newline $q\to(r,R)$ & $K_p,K_d$ (12) & --- & --- & Нужна чувствительность позы к $K_p,K_d$\\
+\midrule
+2.1 NNODEs & $u,q$ & $p_{\rm in},\tau_c,b$ (52), $\omega,t_h$ & GRU, 5227 с $t_h$ & --- & Память в пределах отрезка\\
+\addlinespace[5pt]
+2.2 NNAP & $u,q,\dot q$ & $p_{\rm in},b$ (46), $\omega$ & 6 сетей, 5262 & --- & Трение без памяти\\
+\addlinespace[5pt]
+2.3 PHY + ANN & $u,q$ & $p_{\rm in},b$ (46), $\omega$ & ReLU и линейная ветвь, 5245 & --- & Периодичность, равномерная сетка\\
+\midrule
+3.1 Спектры & $q^*,I_{\text{дв}}$, $q,\dot q,s$ & $p,a_2,a_3,\gamma$ (22), из них 9 совместно & --- & Первая мода при $q\simeq\bar q$ & Нужны участки затухания и скольжения\\
+\midrule
+4.1 Проекция & $u,y$ & $\omega$ & $N_\omega$ & Общий проектор по $x,z$ & Проекция локальна при~$\hat p$\\
+\addlinespace[5pt]
+4.2 WP-NODE & $u,y$ & $\omega$ & $N_\omega$ & $s\to\eta,\dot\eta$ & В MERIt требуется $\det H_\ell\ne0$\\
+\addlinespace[5pt]
+4.3 GRS & $u,y$ & $\omega$, $X_{0,j}$ при обучении & $N_\omega$ & Разные веса для $x_0,z_0$ & Зависимость от весов штрафов\\
+\addlinespace[5pt]
+4.4 PEM--MHE & $u,y$ & $\omega$, состояния на окне & $N_\omega$ & Оценка $z$ по истории $y$ & Изгиб наблюдаем на окне\\
+\addlinespace[5pt]
+4.5 RHONN & $u,\tilde X$ & $W$ & 71 признак, 426 & Пороги через $\hat\varepsilon$ & Нужны все скорости изгиба\\
+\bottomrule
+\end{tabular*}
+\endgroup
+
+Для MERIt в пп.~4.1--4.4 $u$ вычисляется по токам, $y=(q,\dot q,s)$, сеть $N_\omega$ содержит 414 параметров. В симуляции $y=\tilde X$, у сети 426 параметров. В п.~4.5 используется только симуляция.
+
+В группах 1 и 2 разделение по времени не используется. В группах 3 и 4 обе подсистемы интегрируются совместно. В пп.~3.1 и 4.1--4.4 $\hat\varepsilon$ характеризует отношение времён. Только в п.~4.5 эта величина входит в обучение через~\eqref{eq:rhonn-scale}.
 \end{methodbody}
 \end{document}
